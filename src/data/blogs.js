@@ -114,6 +114,14 @@ const htmlPosts = [
     excerpt: 'Testing reports in a Business Central Sandbox without a physical printer? Learn how to build a Virtual Printer in AL to test custom paper sizes and download PDFs.',
     tags: ['Report', 'Printer', 'Customization'],
     contentFile: '/blog/bc014.html'
+  },
+  {
+    id: 'BC-SOLUTIONS-015',
+    title: 'It Builds in VS Code. Why Does AL-Go Fail?',
+    date: 'December 4, 2026',
+    excerpt: 'Reproduce AL1022 on a clean runner and fix a missing AL dependency without changing your Consumer code.',
+    tags: ['AL-Go', 'GitHub Actions', 'AL1022', 'Dependencies'],
+    contentFile: '/blog/bc015.html'
   }
 ]
 
