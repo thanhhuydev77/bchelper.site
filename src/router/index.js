@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router/auto'
+import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router/auto'
 import { blogDataMap } from '../data/blogs.js'
 import Home from '../pages/index.vue'
 import GeneratorTab from '../pages/tabs/GeneratorTab.vue'
@@ -154,8 +154,10 @@ const routes = [
   },
 ]
 
+// Pages does not rewrite deep links to index.html. Keep clean URLs on Vercel.
+const createHistory = import.meta.env.MODE === 'github-pages' ? createWebHashHistory : createWebHistory
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createHistory(import.meta.env.BASE_URL),
   routes,
 })
 
@@ -193,7 +195,7 @@ router.onError((err, to) => {
     } else {
       console.log('Reloading page to fix dynamic import error')
       localStorage.setItem('vuetify:dynamic-reload', 'true')
-      location.assign(to.fullPath)
+      location.assign(router.resolve(to).href)
     }
   } else {
     console.error(err)
