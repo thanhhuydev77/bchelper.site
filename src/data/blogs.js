@@ -90,6 +90,30 @@ const htmlPosts = [
     excerpt: 'Optimize Business Central API calls and avoid HTTP 429 rate limits by caching OAuth 2.0 Access Tokens in IsolatedStorage across background sessions.',
     tags: ['API', 'IsolatedStorage', 'Token Cache', 'OAuth 2.0', 'AL Programming'],
     contentFile: '/blog/bc011.html'
+  },
+  {
+    id: 'BC-SOLUTIONS-012',
+    title: 'resourceExposurePolicy: Protect Your IP or Enable Debugging?',
+    date: 'October 5, 2026',
+    excerpt: 'A practical guide to mastering resourceExposurePolicy in Business Central: protecting your IP without sacrificing debugging and integration.',
+    tags: ['App.json', 'Configuration', 'Debugging', 'ISV'],
+    contentFile: '/blog/bc012.html'
+  },
+  {
+    id: 'BC-SOLUTIONS-013',
+    title: 'Using Conditional Directives to Adopt New AL Features Early Without Breaking Production',
+    date: 'October 18, 2026',
+    excerpt: 'Using Conditional Directives, you can safely write modern code using new methods like Record.IsDirty() today, build cleanly for Production now, and activate the new capabilities with a single configuration update when the time comes.',
+    tags: ['Conditional Directives', 'CLEAN28', 'app.json', 'preprocessorSymbols'],
+    contentFile: '/blog/bc013.html'
+  },
+  {
+    id: 'BC-SOLUTIONS-014',
+    title: 'How to Create a Virtual Printer for DEV/TEST Reports in Business Central',
+    date: 'October 20, 2026',
+    excerpt: 'Testing reports in a Business Central Sandbox without a physical printer? Learn how to build a Virtual Printer in AL to test custom paper sizes and download PDFs.',
+    tags: ['Report', 'Printer', 'Customization'],
+    contentFile: '/blog/bc014.html'
   }
 ]
 
