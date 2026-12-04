@@ -44,6 +44,10 @@
 
         <section>
             <h2><i class="ri-tools-line"></i> How I fixed it in AL-Go</h2>
+            <figure class="img-container">
+                <img src="../blogAsset/bc015/source-tree.webp" alt="Repo tree: .AL-Go/settings.json is at the root; BCHelperLab contains Provider and Consumer. Each app has app.json and a src folder with its codeunit." loading="lazy">
+                <figcaption>Figure 2. The demo repo after the fix. Provider and Consumer sit side by side under <code>BCHelperLab</code>.</figcaption>
+            </figure>
             <p>Here’s what I changed, in order:</p>
             <ol>
                 <li><strong>Commit Provider’s source.</strong> Put its <code>app.json</code> and AL files in <code>BCHelperLab/Provider</code> in the same repo.</li>
@@ -64,7 +68,7 @@
             <p>Keep the other settings in your file. These paths start at the AL-Go project root. <code>appFolders</code> tells AL-Go which apps to build. AL-Go reads <code>app.json</code> to know that Provider must go first, so you don’t need to sort the list by hand.</p>
             <figure class="img-container">
                 <img src="../blogAsset/bc015/build-success.webp" alt="Two GitHub Actions log excerpts showing Provider's app created before Consumer builds and Consumer's app created successfully" loading="lazy">
-                <figcaption>Figure 2. On the next run, Provider built first, then Consumer. The build log showed both <code>.app</code> files in the Apps artifact.</figcaption>
+                <figcaption>Figure 3. On the next run, Provider built first, then Consumer. The build log showed both <code>.app</code> files in the Apps artifact.</figcaption>
             </figure>
             <p>This fix works when both apps belong in the same project. If another team or a vendor owns Provider, set up AL-Go to get the package from a source you’re allowed to use.</p>
         </section>
