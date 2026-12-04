@@ -94,7 +94,7 @@
     name: 'AboutTab',
     data () {
       return {
-        profileImage: '/avatar.webp',
+        profileImage: import.meta.env.BASE_URL + 'avatar.webp',
         socialLinks: {
           linkedin: 'https://www.linkedin.com/in/alexha77/',
           facebook: 'https://www.facebook.com/thanhhuydev',

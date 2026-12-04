@@ -182,6 +182,7 @@ export default function blogMarkdown({ contentDir = 'src/content/blog', legacyDi
   let root = process.cwd()
   let isBuild = false
   let outDir = 'dist'
+  let pagesBase = '/'
   const md = createRenderer()
 
   function loadPosts() {
@@ -238,6 +239,7 @@ export default function blogMarkdown({ contentDir = 'src/content/blog', legacyDi
       root = config.root
       isBuild = config.command === 'build'
       outDir = path.resolve(config.root, config.build.outDir)
+      if (config.mode === 'github-pages') pagesBase = config.base
     },
 
     resolveId(id) {
@@ -322,6 +324,16 @@ export default function blogMarkdown({ contentDir = 'src/content/blog', legacyDi
     },
 
     writeBundle() {
+      // Both copied legacy posts and generated posts use public /blogAsset URLs.
+      if (pagesBase !== '/') {
+        const blogDir = path.join(outDir, 'blog')
+        for (const file of fs.readdirSync(blogDir).filter(file => file.endsWith('.html'))) {
+          const output = path.join(blogDir, file)
+          const html = fs.readFileSync(output, 'utf8')
+          fs.writeFileSync(output, html.replace(/(\b(?:src|href)\s*=\s*["'])\/blogAsset\//gi, (_, attr) => attr + pagesBase + 'blogAsset/'))
+        }
+      }
+
       const sitemapPath = path.join(outDir, 'sitemap.xml')
       if (!fs.existsSync(sitemapPath)) return
       const sitemap = fs.readFileSync(sitemapPath, 'utf8')

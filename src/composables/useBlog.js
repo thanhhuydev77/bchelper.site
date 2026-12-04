@@ -2,6 +2,7 @@ import { reactive, ref } from 'vue'
 import { highlightCode, isJsonCode } from '@/utils/alHighlighter'
 
 const blogCache = reactive({})
+const postUrl = path => import.meta.env.BASE_URL + path.replace(/^\//, '')
 
 function processBlogHtml (html) {
   const parser = new DOMParser()
@@ -74,7 +75,7 @@ export function useBlog () {
     loading.value = true
     error.value = null
     try {
-      const response = await fetch(contentFile)
+      const response = await fetch(postUrl(contentFile))
       if (!response.ok) {
         throw new Error(`Failed to fetch blog content: ${response.statusText}`)
       }
@@ -95,7 +96,7 @@ export function useBlog () {
     if (blogCache[blogId]) return
 
     try {
-      const response = await fetch(contentFile)
+      const response = await fetch(postUrl(contentFile))
       if (response.ok) {
         const html = await response.text()
         blogCache[blogId] = processBlogHtml(html)

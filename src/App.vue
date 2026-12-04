@@ -105,7 +105,7 @@
       </template>
     </v-snackbar>
   </v-app>
-  <SpeedInsights />
+  <SpeedInsights v-if="enableSpeedInsights" />
 </template>
 
 <script>
@@ -124,6 +124,7 @@
       return {
         isDark: false,
         showBackToTop: false,
+        enableSpeedInsights: import.meta.env.MODE !== 'github-pages',
         toastState,
         mediaQuery: null,
       }
