@@ -66,22 +66,8 @@
         </section>
 
         <section>
-            <h2><i class="ri-flask-line"></i> Want to try it?</h2>
-            <p><a href="../blogAsset/bc015/al-go-dependency-lab.zip" download>Download the two-app AL-Go lab</a>. The ZIP has both apps, the before and after commits, and a README. Try it in a new private repo with Actions on. Open the PR with the broken commit first, wait for the build to fail, then push the fix to that same PR.</p>
-            <p>The screenshots are from AL-Go v10.0. The ZIP uses v10.1 with the same two-app setup. You can follow the demo without installing anything in Business Central.</p>
-            <div class="highlight-box">
-                <strong><i class="ri-checkbox-circle-line"></i> The first thing I check now</strong>
-                <p>When I see <strong>AL1022</strong>, I start with the package name in the log. Is it in <code>app.json</code>? If it is, where will a fresh GitHub runner get the <code>.app</code>? Once the build passes, I open the Apps artifact to check that both packages are there.</p>
-            </div>
-        </section>
-
-        <section>
-            <h2><i class="ri-links-line"></i> References</h2>
-            <ul>
-                <li><a href="https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/diagnostics/diagnostic-al1022">Microsoft Learn: Compiler Error AL1022</a></li>
-                <li><a href="https://github.com/microsoft/AL-Go/blob/main/Scenarios/settings.md">Microsoft AL-Go settings: appFolders</a></li>
-                <li><a href="https://github.com/microsoft/AL-Go/blob/main/Scenarios/AppDependencies.md">Microsoft AL-Go: External app dependencies</a></li>
-            </ul>
+            <h2><i class="ri-checkbox-circle-line"></i> Key Takeaways</h2>
+            <p>When I see <strong>AL1022</strong>, I look up the package in <code>app.json</code> and check where GitHub is meant to get it. Once the build passes, I check the Apps artifact for both <code>.app</code> files.</p>
         </section>
     </div>
 </body>
