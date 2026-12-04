@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Reproduce AL1022 on a clean AL-Go runner, fix the dependency in appFolders, and verify that the build produces both Business Central apps.">
+    <meta name="description" content="Why can an AL app build on your machine and fail on GitHub? Try the two-app demo and see how appFolders fixes AL1022.">
     <title>It Builds in VS Code. Why Does AL-Go Fail?</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@2.5.0/fonts/remixicon.css" rel="stylesheet">
@@ -15,36 +15,36 @@
     <div class="container">
         <header>
             <h1>It Builds in VS Code. Why Does AL-Go Fail?</h1>
-            <p>Same Consumer code. One missing package. Two very different build results.</p>
+            <p>I built two small AL apps to find out what GitHub was missing.</p>
         </header>
 
         <section>
-            <h2><i class="ri-error-warning-line"></i> The PR fails with AL1022</h2>
-            <p>You run <strong>AL: Package</strong> in VS Code and get a <code>.app</code>. You push the same source and the AL-Go pull request build fails: the compiler cannot find a compatible package for <strong>BCHelper Provider</strong>.</p>
-            <p>In this lab, <strong>Consumer</strong> calls a public AL procedure in <strong>Provider</strong>. Consumer already declares Provider in <code>app.json</code>. The missing piece is how the runner gets that package.</p>
+            <h2><i class="ri-error-warning-line"></i> Background: It worked on my machine</h2>
+            <p>The local build passed. On GitHub, the same Consumer code stopped at <strong>AL1022</strong>. That was odd: Provider was already in Consumer’s <code>app.json</code>.</p>
+            <p>I kept the demo small. <strong>Provider</strong> has one public procedure, and <strong>Consumer</strong> calls it. With just two apps, I could look at what each build had without changing any AL code.</p>
             <figure class="img-container">
                 <img src="../blogAsset/bc015/al1022.webp" alt="GitHub Actions compiler log showing AL1022 because BCHelper Provider is missing" loading="lazy">
-                <figcaption>Figure 1. The pull request build reaches the compiler, then fails because the Provider package is missing.</figcaption>
+                <figcaption>Figure 1. GitHub found the standard Business Central symbols, but it couldn’t find the Provider package.</figcaption>
             </figure>
             <div class="highlight-box">
-                <strong><i class="ri-lightbulb-line"></i> The key distinction</strong>
-                <p><code>app.json</code> tells the compiler <em>what</em> Consumer needs. It does not make Provider appear in the runner's package cache. For apps you build together, AL-Go also needs to know which source folders belong to the project.</p>
+                <strong><i class="ri-lightbulb-line"></i> What was different on my machine?</strong>
+                <p>My local <code>.alpackages</code> folder already had Provider’s <code>.app</code>. On GitHub, I had only pushed Consumer. The entry in <code>app.json</code> told AL which package to look for, but GitHub still needed a way to get it.</p>
             </div>
         </section>
 
         <section>
-            <h2><i class="ri-search-line"></i> Prove that the cache is the difference</h2>
+            <h2><i class="ri-search-line"></i> Testing in VS Code</h2>
             <ol>
-                <li>Build Provider with matching Business Central symbols and open <strong>only</strong> the Consumer folder in VS Code. Put the compiled Provider <code>.app</code> in Consumer's <code>.alpackages</code> alongside the Microsoft symbols. Run <strong>AL: Package</strong>.</li>
-                <li>Move only Provider's package out of the cache. Keep the Microsoft symbols and Consumer source unchanged, reopen the window if needed, and package again.</li>
-                <li>Restore Provider's package and package once more. In the local compiler rehearsal these three states were <strong>pass → AL1022 → pass</strong>.</li>
+                <li>Build Provider with the matching Business Central symbols. In VS Code, open <strong>only</strong> Consumer. Put Provider’s <code>.app</code> in Consumer’s <code>.alpackages</code> with the Microsoft symbols, then run <strong>AL: Package</strong>.</li>
+                <li>Move just Provider’s <code>.app</code> out of the folder and try again. Leave the Microsoft symbols and the Consumer code as they are. If VS Code still sees the old package, reopen the window.</li>
+                <li>Put Provider’s <code>.app</code> back and run <strong>AL: Package</strong> again.</li>
             </ol>
-            <p>For the red GitHub run, the PR contained Consumer but no Provider source or prebuilt Provider package. The runner could download the standard symbols, but it did not have the Provider package that made the local build pass.</p>
+            <p>In my compiler test, the build passed with the file, failed with <strong>AL1022</strong> when I took it out, and passed again when I put it back. I didn’t change a line of Consumer code.</p>
         </section>
 
         <section>
-            <h2><i class="ri-tools-line"></i> Fix the build, not the Consumer code</h2>
-            <p>Commit Provider's source to the same AL-Go project. In this repo, <code>.AL-Go/settings.json</code> explicitly listed only Consumer. Add Provider to that list and leave the Consumer manifest and AL code unchanged.</p>
+            <h2><i class="ri-tools-line"></i> How I fixed it in AL-Go</h2>
+            <p>I added Provider’s source to the same project. Then I opened <code>.AL-Go/settings.json</code>. The <code>appFolders</code> list only had Consumer, so I added Provider there too.</p>
             <div class="code-wrapper">
                 <div class="code-header">
                     <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
@@ -57,21 +57,21 @@
   ]
 }</code></pre>
             </div>
-            <p>Keep the other settings in your file. Paths are relative to the AL-Go project root. The array defines <em>which apps are included</em>; AL-Go uses the dependency declared in <code>app.json</code> to determine the build order, not the order you type the paths.</p>
+            <p>Keep the other settings in your file. These paths start at the AL-Go project root. <code>appFolders</code> tells AL-Go which apps to build. AL-Go reads <code>app.json</code> to know that Provider must go first, so you don’t need to sort the list by hand.</p>
             <figure class="img-container">
                 <img src="../blogAsset/bc015/build-success.webp" alt="Two GitHub Actions log excerpts showing Provider's app created before Consumer builds and Consumer's app created successfully" loading="lazy">
-                <figcaption>Figure 2. Provider is packaged before Consumer starts compiling. The same PR finishes successfully, and its Apps artifact contains both <code>.app</code> files.</figcaption>
+                <figcaption>Figure 2. On the next run, Provider built first, then Consumer. The build log showed both <code>.app</code> files in the Apps artifact.</figcaption>
             </figure>
-            <p>If Provider belongs to another team or a vendor, use an authorized dependency source supported by AL-Go rather than copying someone else's source into your repo.</p>
+            <p>This fix works when both apps belong in the same project. If another team or a vendor owns Provider, set up AL-Go to get the package from a source you’re allowed to use.</p>
         </section>
 
         <section>
-            <h2><i class="ri-flask-line"></i> Reproduce it in a fresh repository</h2>
-            <p><a href="../blogAsset/bc015/al-go-dependency-lab.zip" download>Download the two-app AL-Go lab</a>. It includes the two apps, a Git bundle with the red and fixed commits, and setup steps. Use a disposable private repo with Actions enabled. Wait for the red run to reach the compiler before advancing the same PR to the fixed commit.</p>
-            <p>The screenshots show a real AL-Go v10.0 run. The downloadable lab uses the same dependency setup with upstream AL-Go v10.1 workflows. The check is intentionally limited to compilation and artifacts; no apps were installed in Business Central.</p>
+            <h2><i class="ri-flask-line"></i> Want to try it?</h2>
+            <p><a href="../blogAsset/bc015/al-go-dependency-lab.zip" download>Download the two-app AL-Go lab</a>. The ZIP has both apps, the before and after commits, and a README. Try it in a new private repo with Actions on. Open the PR with the broken commit first, wait for the build to fail, then push the fix to that same PR.</p>
+            <p>The screenshots are from AL-Go v10.0. The ZIP uses v10.1 with the same two-app setup. You can follow the demo without installing anything in Business Central.</p>
             <div class="highlight-box">
-                <strong><i class="ri-checkbox-circle-line"></i> What to check on your next failure</strong>
-                <p>Read the first missing package in the build log. Match it to Consumer's <code>app.json</code>, then ask where a clean runner is supposed to get it. After the fix, verify that the build produces the expected packages rather than relying on the green badge alone.</p>
+                <strong><i class="ri-checkbox-circle-line"></i> The first thing I check now</strong>
+                <p>When I see <strong>AL1022</strong>, I start with the package name in the log. Is it in <code>app.json</code>? If it is, where will a fresh GitHub runner get the <code>.app</code>? Once the build passes, I open the Apps artifact to check that both packages are there.</p>
             </div>
         </section>
 

@@ -119,7 +119,7 @@ const htmlPosts = [
     id: 'BC-SOLUTIONS-015',
     title: 'It Builds in VS Code. Why Does AL-Go Fail?',
     date: 'December 4, 2026',
-    excerpt: 'Reproduce AL1022 on a clean runner and fix a missing AL dependency without changing your Consumer code.',
+    excerpt: 'My AL app built in VS Code, but GitHub couldn’t find a package it needed. Here’s what I changed in AL-Go.',
     tags: ['AL-Go', 'GitHub Actions', 'AL1022', 'Dependencies'],
     contentFile: '/blog/bc015.html'
   }
