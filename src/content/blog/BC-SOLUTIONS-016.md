@@ -1,90 +1,54 @@
 ---
 id: BC-SOLUTIONS-016
-title: "Selecting Multiple Serial Numbers in Business Central Item Tracking Lines"
+title: "One Lookup, Multiple Serials: Extending Item Tracking Lines in AL"
 date: 2026-12-04
-excerpt: "Add a serial-only multi-select action that reuses the standard Item Tracking Summary and respects reservations, bins, and the remaining quantity."
+excerpt: "The hard part of adding multi-select to Item Tracking Lines isn't the button. It's bringing the right temporary rows back from the standard lookup."
 tags:
   - Item Tracking
   - Serial Numbers
-  - Reservation Entry
+  - Temporary Records
   - AL Programming
 draft: false
 format: markdown
 ---
 
-## Background
+## The request sounded like one button
 
-When an outbound line needs several serialized units, you can enter the numbers individually or use the standard **Select Entries** action and enter the selected quantity for each row. For an operator who already knows which units to pick, I wanted a shorter path: select several serial numbers in one lookup, then add one tracking line for each selected unit.
+Imagine a Sales Order line for three serialized units. One serial is already on the tracking lines. The operator wants to Ctrl-click the other two and get back to the order. Business Central already has **Select Entries**, but that workflow asks the operator to enter a selected quantity. For serials, I wanted the selection itself to mean one unit per row.
 
-> **Scope:** This example is about allocating existing serial numbers on an outbound line. It is not a replacement for the standard Item Tracking Lines page, a way to create new serial numbers, or a guarantee that stock remains available after a lookup.
+The obvious shortcut is to show a list of serial numbers and insert two lines. But an item ledger entry can tell you that a serial exists without telling you that it's available **for this line, in this bin**. And a lookup that shows the right rows can still hand the caller the wrong set if it hands back a different temporary buffer.
 
-## The Solution
+> **The design:** Let Business Central calculate availability. Let the custom action narrow the candidates and translate the selected rows into tracking lines.
 
-Add a **Select Serial Numbers** action to **Item Tracking Lines**. Reuse the standard **Item Tracking Summary** and its availability data instead of maintaining a second list of serial numbers. Narrow that list to eligible serials for this line, then bring back the user's selection without bypassing the standard tracking validation.
+## First, keep the standard lookup honest
 
-A small example: an outbound line needs three units and already has `SN-101` assigned. If `SN-102` and `SN-103` are available in the source bin, the operator can select them together. If `SN-104` exists at the location but cannot be picked from that bin, it should not appear as a candidate.
+Start with the current `Tracking Specification`: the source line, item, variant, location, and bin. Run the standard `Item Tracking Data Collection` lookup and use its temporary `Entry Summary`. The reservation buffer matters too. In the reference design, a manual subscriber captures it during the lookup call, then unbinds before the modal opens. The summary page gets both buffers; it isn't a separate list built from item ledger entries.
 
-## Technical Implementation
+From there, the custom rule is small: hide blank serials and serials already present on the current tracking lines. Keep a row only if it can supply one base unit after accounting for reservations. On a bin-controlled line, apply that test to the quantity selectable from the bin as well. An item can pass at the location and fail at the bin. That's the case a simple on-hand filter misses.
 
-::: step 1. Start with the current tracking context
+## The lookup has to give back the very same rows
 
-Enable the action only when the page allows editing and inserting serial tracking lines. Use the current source tracking specification, including the item, variant, location, and bin. Read the undefined quantity **in base units**, not the document quantity before unit-of-measure conversion.
+The detail worth getting right is where the selection filter runs. The operator marks rows in the lookup's temporary table. A fresh variable of the same record type isn't automatically looking at those rows. Microsoft documents a page-side helper for this case: share the page's temporary data, then apply the page selection.
 
-:::
-
-::: step 2. Build the candidate list from standard availability
-
-Use the standard **Item Tracking Data Collection** lookup to populate the temporary summary. A manually bound event subscriber can capture the temporary reservation entries needed by the lookup. Keep the subscription scoped to the lookup call; make sure it does not stay active for unrelated actions.
-
-Exclude blank serial numbers and serials already on the current tracking lines. Use the summary's availability for the serial and, when bins are active, check the quantity selectable from the source bin. In both checks, account for non-specific reservations as appropriate to the standard event and buffer in your version. Do not fall back to a location-wide on-hand quantity.
-
-:::
-
-::: step 3. Read the selection, then validate the whole batch
-
-Run **Item Tracking Summary** in lookup mode. On cancel, do nothing. If the lookup uses a temporary source table, expose a page method that shares its temporary data before applying the selection filter. Do not assume that calling `SetSelectionFilter` on a separate temporary record gives you the page's selected rows.
-
-**Temporary selection helper (illustrative AL)**
-```al
-procedure ReadSelectedEntries(var Selected: Record "Entry Summary" temporary)
+```al ReadSelection.al
+procedure ReadSelectedSerialRows(var SelectedRows: Record "Entry Summary" temporary)
 begin
-    Selected.Copy(Rec, true);
-    CurrPage.SetSelectionFilter(Selected);
+    SelectedRows.Copy(Rec, true);
+    CurrPage.SetSelectionFilter(SelectedRows);
 end;
 ```
 
-This pattern belongs on the lookup page or its extension, where `Rec` is the temporary `Entry Summary` on which the user made the selection. Keep the selection filters intact while iterating. Before inserting, reject duplicates within the batch or against existing tracking lines, validate that the number of selected serials fits the remaining base quantity, and let the standard flow recheck availability. A lookup is a snapshot, not a reservation.
+Put this on the lookup page or page extension with temporary `Entry Summary` as its source, and call it after `LookupOK`. On cancel, exit without inserting anything. Keep the filters returned by the helper when you iterate the selected rows. A `Reset()` at that point can remove the selection you just asked the page for.
 
-:::
+## Selection is not reservation
 
-::: step 4. Add one tracking line per serial
+Say `SN-101` is already assigned. The operator picks `SN-102` and `SN-103`; another available serial, `SN-104`, is left unselected. The result should be exactly **two new tracking lines**, not three, and the undefined quantity should go from two base units to zero. That one example catches a selection filter that accidentally returns the whole buffer.
 
-Set the source and item context on each tracking line, copy the selected tracking details, and validate the signed base quantity as one unit per serial. Preserve relevant tracking dates. Refresh the page totals so the operator can see the remaining undefined quantity immediately. Keep transfer and reclassification behavior out of the rollout until those paths have their own tests.
+Before inserting, check the full batch against the remaining base quantity and reject duplicate serials. For each row, keep the source line and tracking details, validate one base unit with the correct sign, then use the page's normal insert flow. Recalculate the totals after the batch. Keep the standard availability checks: another operator can claim a serial between opening the lookup and saving the tracking lines. The custom action isn't a lock.
 
-:::
-
-## Testing & Verification
-
-Use a sandbox and check these cases on your target Business Central version before rolling out the action. These are expected results, not reported test outcomes.
-
-| Scenario | Expected result |
-| --- | --- |
-| Select two eligible serials for two remaining base units | Two distinct tracking lines are added; undefined quantity becomes zero |
-| Serial already assigned on the current line or unavailable in the source bin | The serial is not offered, or the selection is rejected if availability changed |
-| Select more serials than the remaining base quantity | The batch is rejected without leaving partial lines |
-| Cancel the lookup | Existing tracking lines and quantities are unchanged |
-| Two sessions choose the same serial before either saves | Standard availability is rechecked; verify the conflicting allocation is surfaced and cannot be silently posted |
-
-## Key Takeaways
-
-::: pros
-- Reuse the standard tracking summary rather than computing serial availability from scratch.
-- Keep multi-select as a convenience at the UI layer; keep quantity, reservation, and posting checks in the standard flow.
-- Verify the lookup events and temporary-buffer behavior against the symbols for your target Business Central version.
-:::
+**The three sandbox checks I'd run first:** select two out of three visible rows; try a serial available at the location but not in the source bin; and have two sessions pick the same serial before either saves. Those are expected behaviors to verify, not results measured for this article.
 
 ## References
 
-- [Work with item tracking in Business Central](https://learn.microsoft.com/en-us/dynamics365/business-central/inventory-how-work-item-tracking)
-- [Design details: Item tracking availability](https://learn.microsoft.com/en-us/dynamics365/business-central/design-details-item-tracking-availability)
-- [Page.SetSelectionFilter and temporary records](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/methods-auto/page/page-setselectionfilter-method)
+- [Microsoft Learn: Item tracking availability](https://learn.microsoft.com/en-us/dynamics365/business-central/design-details-item-tracking-availability)
+- [Microsoft Learn: Page.SetSelectionFilter with temporary records](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/methods-auto/page/page-setselectionfilter-method)
