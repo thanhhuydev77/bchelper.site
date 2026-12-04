@@ -43,9 +43,24 @@
 
         <section>
             <h2><i class="ri-tools-line"></i> How I fixed it in AL-Go</h2>
-            <figure class="img-container" style="width: min(100%, 620px); margin-inline: auto;">
-                <img src="../blogAsset/bc015/source-tree.webp" alt="Repo tree: .AL-Go/settings.json is at the root; BCHelperLab contains Provider and Consumer. Each app has app.json and a src folder with its codeunit." loading="lazy">
-            </figure>
+            <div class="code-wrapper">
+                <div class="code-header">
+                    <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+                    <div class="code-title">Demo repository (after the fix)</div>
+                </div>
+<pre><code class="language-text">repo root/
+├── .AL-Go/
+│   └── settings.json
+└── BCHelperLab/
+    ├── Consumer/
+    │   ├── app.json
+    │   └── src/
+    │       └── DependencyConsumer.Codeunit.al
+    └── Provider/
+        ├── app.json
+        └── src/
+            └── DependencyProvider.Codeunit.al</code></pre>
+            </div>
             <p>Here’s what I changed, in order:</p>
             <ol>
                 <li><strong>Commit Provider’s source.</strong> Put its <code>app.json</code> and AL files in <code>BCHelperLab/Provider</code> in the same repo.</li>
