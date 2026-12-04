@@ -9,6 +9,12 @@ function processBlogHtml (html) {
   const doc = parser.parseFromString(html, 'text/html')
   const container = doc.querySelector('.container') || doc.body
 
+  // Resolve relative blog assets against the site's base in both history modes.
+  container.querySelectorAll('img[src^="../blogAsset/"], a[href^="../blogAsset/"]').forEach(element => {
+    const attribute = element.tagName === 'IMG' ? 'src' : 'href'
+    element.setAttribute(attribute, postUrl(element.getAttribute(attribute).slice(3)))
+  })
+
   // Force lazy loading on all nested images
   container.querySelectorAll('img').forEach(img => {
     img.setAttribute('loading', 'lazy')
