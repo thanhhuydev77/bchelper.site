@@ -44,7 +44,11 @@
 
         <section>
             <h2><i class="ri-tools-line"></i> How I fixed it in AL-Go</h2>
-            <p>I added Provider’s source to the same project. Then I opened <code>.AL-Go/settings.json</code>. The <code>appFolders</code> list only had Consumer, so I added Provider there too.</p>
+            <p>Here’s what I changed, in order:</p>
+            <ol>
+                <li><strong>Commit Provider’s source.</strong> Put its <code>app.json</code> and AL files in <code>BCHelperLab/Provider</code> in the same repo.</li>
+                <li><strong>Add Provider to the build.</strong> In <code>.AL-Go/settings.json</code>, add <code>BCHelperLab/Provider</code> to <code>appFolders</code> and leave Consumer in the list.</li>
+            </ol>
             <div class="code-wrapper">
                 <div class="code-header">
                     <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
