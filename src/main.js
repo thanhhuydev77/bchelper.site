@@ -16,6 +16,7 @@ import router from './router'
 
 // Styles
 import 'unfonts.css'
+import '@/styles/app.scss'
 
 const app = createApp(App)
 

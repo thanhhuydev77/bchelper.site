@@ -1,10 +1,29 @@
 <template>
-  <v-container class="pa-4">
-    <v-row>
-      <v-col cols="12">
-        <h1 class="mb-4">Build API URL</h1>
-        <v-card>
-          <v-card-text>
+  <v-container class="generator-page">
+    <div class="generator-header">
+      <v-btn
+        class="mb-3 px-1"
+        color="primary"
+        prepend-icon="mdi-arrow-left"
+        size="small"
+        to="/"
+        variant="text"
+      >
+        All Script Generators
+      </v-btn>
+      <div class="generator-title-row">
+        <span class="generator-icon-badge">
+          <v-icon size="24">mdi-link-variant</v-icon>
+        </span>
+        <div>
+          <h1>Build API URL</h1>
+          <p class="generator-subtitle">Construct and copy standard Business Central OData &amp; API v2 endpoints.</p>
+        </div>
+      </div>
+    </div>
+
+    <v-card class="generator-card">
+      <v-card-text class="pa-5 pa-sm-7">
             <v-form>
               <!-- Base Configuration -->
               <v-row>
@@ -117,15 +136,13 @@
 
             <!-- Information Alert -->
             <v-alert class="mt-4" type="info">
-              <strong>ℹ️ API URL Format:</strong>
+              <strong>API URL Format:</strong>
               <div class="mt-2">
                 <code>http://&lt;baseUrl&gt;:&lt;port&gt;/&lt;instance&gt;/api/&lt;publisher&gt;/&lt;group&gt;/&lt;version&gt;/companies(&lt;companyId&gt;)/&lt;entitySet&gt;</code>
               </div>
             </v-alert>
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
+      </v-card-text>
+    </v-card>
   </v-container>
 </template>
 

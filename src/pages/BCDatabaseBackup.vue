@@ -1,10 +1,29 @@
 <template>
-  <v-container class="pa-4">
-    <v-row>
-      <v-col cols="12">
-        <h1 class="mb-4">Database Backup & Restore</h1>
-        <v-card>
-          <v-card-text>
+  <v-container class="generator-page">
+    <div class="generator-header">
+      <v-btn
+        class="mb-3 px-1"
+        color="primary"
+        prepend-icon="mdi-arrow-left"
+        size="small"
+        to="/"
+        variant="text"
+      >
+        All Script Generators
+      </v-btn>
+      <div class="generator-title-row">
+        <span class="generator-icon-badge">
+          <v-icon size="24">mdi-database</v-icon>
+        </span>
+        <div>
+          <h1>Database Backup &amp; Restore</h1>
+          <p class="generator-subtitle">Generate SQL Server PowerShell commands to back up or restore BC databases.</p>
+        </div>
+      </div>
+    </div>
+
+    <v-card class="generator-card">
+      <v-card-text class="pa-5 pa-sm-7">
             <v-form>
               <!-- Basic Configuration -->
               <v-row>
@@ -79,10 +98,10 @@
 
               <!-- Generate Script -->
               <v-row class="mt-4">
-                <v-col cols="12">
+                <v-col class="d-flex flex-wrap ga-3" cols="12">
                   <v-btn
-                    class="mr-2"
                     color="primary"
+                    prepend-icon="mdi-play-circle-outline"
                     @click="toggleGenerateScript"
                   >
                     Generate Script
@@ -90,6 +109,8 @@
                   <v-btn
                     color="secondary"
                     :disabled="!generatedScript"
+                    prepend-icon="mdi-content-copy"
+                    variant="tonal"
                     @click="copyScript"
                   >
                     Copy Script
@@ -101,23 +122,35 @@
             <v-divider v-if="generatedScript && showScript" class="my-4" />
 
             <div v-if="generatedScript && showScript">
-              <h3 class="mb-2">Generated PowerShell Script:</h3>
-              <v-card class="bg-grey-lighten-3 pa-4" color="surface">
-                <code class="text-caption">{{ generatedScript }}</code>
-              </v-card>
+              <h3 class="section-label">Generated PowerShell Script</h3>
+              <div class="script-output-card">
+                <div class="script-output-header">
+                  <span aria-hidden="true" class="script-output-dots"><i /><i /><i /></span>
+                  <span class="script-output-lang">PowerShell</span>
+                  <v-btn
+                    class="ml-auto"
+                    color="primary"
+                    prepend-icon="mdi-content-copy"
+                    size="x-small"
+                    variant="tonal"
+                    @click="copyScript"
+                  >
+                    Copy
+                  </v-btn>
+                </div>
+                <pre><code>{{ generatedScript }}</code></pre>
+              </div>
               <v-alert class="mt-4" type="warning">
-                <strong>⚠️ Important:</strong>
-                <ul class="mt-2">
+                <strong>Important:</strong>
+                <ul class="mt-2 pl-4">
                   <li>This script must be run with Admin privileges</li>
                   <li>{{ operationType === 'Backup' ? 'Backup will create a file at the specified path' : 'Restore will overwrite the database' }}</li>
                   <li>Ensure sufficient disk space is available</li>
                 </ul>
               </v-alert>
             </div>
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
+      </v-card-text>
+    </v-card>
   </v-container>
 </template>
 
