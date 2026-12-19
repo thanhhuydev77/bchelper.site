@@ -24,10 +24,7 @@
             <v-icon size="22">mdi-sitemap-outline</v-icon>
           </span>
           <div>
-            <h1>AL Task Review Studio</h1>
-            <p class="page-header__subtitle">
-              Walk through an AL change: business flow, schema, call sequence, I/O contract and code flow.
-            </p>
+            <h1>AL Task Review</h1>
           </div>
         </div>
       </div>

@@ -24,8 +24,8 @@ export const CHECKLIST_ITEMS = [
 export const FN_KINDS = {
   event: { label: 'Event Subscriber', tone: 'sky' },
   new: { label: 'New Procedure', tone: 'indigo' },
-  helper: { label: 'Existing Helper', tone: 'emerald' },
-  std: { label: 'AL Built-in (read-only)', tone: 'cyan', dashed: true },
+  helper: { label: 'Helper', tone: 'emerald' },
+  std: { label: 'DAL (read-only)', tone: 'cyan', dashed: true },
 }
 
 export function kindTone (kind) {

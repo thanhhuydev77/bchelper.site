@@ -14,8 +14,9 @@
       <template v-if="fn">
         <div class="fn-tooltip__head">
           <span class="fn-tooltip__name alr-mono">{{ fn.name }}</span>
-          <span class="alr-chip alr-tone-amber">STEP 4 · I/O</span>
         </div>
+
+        <div v-if="note?.text" class="fn-tooltip__lead">{{ note.text }}</div>
 
         <div class="fn-tooltip__group">
           <div class="fn-tooltip__label">Input</div>
@@ -44,6 +45,13 @@
         </div>
         <div v-else class="fn-tooltip__hint alr-tone-cyan">AL Built-in (hover only)</div>
       </template>
+
+      <template v-else-if="note">
+        <div class="fn-tooltip__head">
+          <span class="fn-tooltip__name">{{ note.title }}</span>
+        </div>
+        <div class="fn-tooltip__note">{{ note.text }}</div>
+      </template>
     </div>
   </Teleport>
 </template>
@@ -62,6 +70,7 @@
   const { width, height } = useElementSize(el)
 
   const fn = computed(() => tooltipState.fn)
+  const note = computed(() => tooltipState.note)
 
   /** Places the tooltip next to the cursor, flipping when it would leave the viewport. */
   const position = computed(() => {
@@ -156,6 +165,19 @@
 }
 
 .fn-tooltip__effects span {
+  color: var(--text-secondary);
+}
+
+.fn-tooltip__lead {
+  margin-bottom: 8px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.fn-tooltip__note {
+  font-size: 0.75rem;
+  line-height: 1.5;
   color: var(--text-secondary);
 }
 

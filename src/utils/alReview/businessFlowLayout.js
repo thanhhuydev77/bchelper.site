@@ -132,14 +132,18 @@ function buildEdgeGeometry (edge, a, b, col) {
   }
 }
 
+/**
+ * Label lines are centered in the box. The sub-label is not drawn in the SVG:
+ * it is shown in the floating hover preview, so only its text is returned.
+ */
 function buildNodeText (node, box) {
   const type = node.type || 'process'
   const lines = wrapText(node.label, type === 'decision' ? 18 : 20)
-  const hasSub = Boolean(node.sub)
-  const startY = box.y - ((lines.length - 1) * LINE_HEIGHT + (hasSub ? LINE_HEIGHT : 0)) / 2 + 4
+  const startY = box.y - ((lines.length - 1) * LINE_HEIGHT) / 2 + 4
   return {
+    label: node.label,
     lines: lines.map((text, i) => ({ text, y: startY + i * LINE_HEIGHT })),
-    sub: hasSub ? { text: node.sub, y: startY + lines.length * LINE_HEIGHT + 2 } : null,
+    sub: node.sub || '',
   }
 }
 

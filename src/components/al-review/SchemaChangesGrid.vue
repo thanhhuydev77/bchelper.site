@@ -1,13 +1,10 @@
 <!-- Step 1b · Table & Page structure changes, shown as 3–5 cards per row. -->
 <template>
   <ReviewSection collapsible step="1b" title="Table & Page Structure Changes" tone="violet">
-    <template #subtitle>
-      Displays 3–5 Tables/Pages per row · Driven by <code class="alr-mono">step1b_schema</code>
-    </template>
+  
 
     <template #actions>
       <div class="alr-seg alr-tone-violet cols-picker" title="Cards per row">
-        <span class="alr-seg__label">Cols:</span>
         <button
           v-for="n in COLUMN_OPTIONS"
           :key="n"

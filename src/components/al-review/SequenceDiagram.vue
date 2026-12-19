@@ -1,14 +1,10 @@
 <!--
   Step 2 · Sequence diagram for the active flow.
-  Hover a message card to preview its I/O; click to open it in the inspector.
+  Hover a message card to preview its note and I/O; click to open it in the inspector.
+  Participant sub-labels and message notes are only shown in the hover preview.
 -->
 <template>
   <ReviewSection step="2" title="Sequence Diagrams by Flow" tone="sky">
-    <template #subtitle>
-      <span class="hint hint--hover">Hover</span> a card to preview Input/Output (Step 4) ·
-      <span class="hint hint--click">Click</span> to open Input/Output (4) &amp; Recursive Code Flow (5)
-    </template>
-
     <template #actions>
       <div aria-label="Flows" class="alr-seg alr-tone-sky" role="tablist">
         <button
@@ -38,9 +34,15 @@
     <div class="seq-scroll">
       <div class="seq-canvas">
         <div class="seq-participants" :style="{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }">
-          <div v-for="p in activeFlow.participants" :key="p.id || p.name" class="seq-participant">
+          <!-- The sub-label (object type / id) is shown in the floating preview on hover. -->
+          <div
+            v-for="p in activeFlow.participants"
+            :key="p.id || p.name"
+            class="seq-participant"
+            :class="{ 'has-sub': p.sub }"
+            v-on="p.sub ? tooltip.noteListeners({ title: p.name, text: p.sub }) : {}"
+          >
             <div class="seq-participant__name">{{ p.name }}</div>
-            <div class="seq-participant__sub alr-mono">{{ p.sub || '' }}</div>
           </div>
         </div>
 
@@ -69,7 +71,7 @@
                 :class="[`alr-tone-${row.tone}`, { 'is-active': row.msg.fnId === selectedFnId, 'is-dashed': row.msg.kind === 'std' }]"
                 :style="{ left: `calc(${row.boxLeftPct}% + 10px)`, width: `calc(${row.widthPct}% - 20px)` }"
                 type="button"
-                v-on="tooltip.listeners(row.fn)"
+                v-on="tooltip.listeners(row.fn, row.msg.note)"
                 @click="onOpen(row.msg.fnId)"
               >
                 <span class="seq-msg__top">
@@ -83,7 +85,6 @@
                   </span>
                 </span>
                 <span class="seq-msg__label alr-mono">{{ row.msg.label }}</span>
-                <span class="seq-msg__note">{{ row.msg.note || '' }}</span>
               </button>
             </div>
           </div>
@@ -199,22 +200,23 @@
   box-shadow: var(--shadow-sm);
 }
 
-.seq-participant__name,
-.seq-participant__sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.seq-participant.has-sub {
+  cursor: help;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.seq-participant.has-sub:hover {
+  transform: translateY(-2px);
+  border-color: var(--alr-sky);
+  box-shadow: 0 10px 25px -10px color-mix(in srgb, var(--alr-sky) 45%, transparent);
 }
 
 .seq-participant__name {
   font-size: 0.75rem;
   font-weight: 600;
-}
-
-.seq-participant__sub {
-  margin-top: 2px;
-  font-size: 0.63rem;
-  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .seq-body {
@@ -337,21 +339,11 @@
   font-size: 0.63rem;
 }
 
-.seq-msg__label,
-.seq-msg__note {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .seq-msg__label {
   font-size: 0.75rem;
   font-weight: 600;
-}
-
-.seq-msg__note {
-  margin-top: 2px;
-  font-size: 0.63rem;
-  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

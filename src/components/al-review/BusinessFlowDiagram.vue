@@ -45,7 +45,13 @@
           >{{ edge.label.text }}</text>
         </g>
 
-        <g v-for="node in layout.nodes" :key="node.id" :class="`bf-node bf-node--${node.type}`">
+        <!-- Nodes with a sub-label lift on hover and show it in the floating preview (same as Step 2). -->
+        <g
+          v-for="node in layout.nodes"
+          :key="node.id"
+          :class="[`bf-node bf-node--${node.type}`, { 'has-sub': node.sub }]"
+          v-on="node.sub ? tooltip.noteListeners({ title: node.label, text: node.sub }) : {}"
+        >
           <polygon
             v-if="node.type === 'decision'"
             class="bf-shape"
@@ -68,13 +74,6 @@
             :x="node.x"
             :y="line.y"
           >{{ line.text }}</text>
-          <text
-            v-if="node.sub"
-            class="bf-sub"
-            text-anchor="middle"
-            :x="node.x"
-            :y="node.sub.y"
-          >{{ node.sub.text }}</text>
         </g>
       </svg>
     </div>
@@ -83,12 +82,15 @@
 
 <script setup>
   import { computed } from 'vue'
+  import { useFnTooltip } from '@/composables/useFnTooltip'
   import { layoutBusinessFlow } from '@/utils/alReview/businessFlowLayout'
   import ReviewSection from './ReviewSection.vue'
 
   const props = defineProps({
     data: { type: Object, required: true },
   })
+
+  const tooltip = useFnTooltip()
 
   const EDGE_TONES = ['default', 'success', 'error']
 
@@ -147,9 +149,14 @@
   fill: var(--text-primary);
 }
 
-.bf-sub {
-  font-size: 10px;
-  fill: var(--text-muted);
+.bf-node.has-sub {
+  cursor: help;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.bf-node.has-sub:hover {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--alr-sky) 35%, transparent));
 }
 
 .bf-node--start .bf-shape {
@@ -166,8 +173,7 @@
   stroke: var(--alr-rose);
 }
 
-.bf-node--error .bf-label,
-.bf-node--error .bf-sub {
+.bf-node--error .bf-label {
   fill: var(--alr-rose-strong);
 }
 
@@ -176,8 +182,7 @@
   stroke: var(--alr-emerald);
 }
 
-.bf-node--success .bf-label,
-.bf-node--success .bf-sub {
+.bf-node--success .bf-label {
   fill: var(--alr-emerald-strong);
 }
 </style>

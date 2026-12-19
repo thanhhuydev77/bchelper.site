@@ -16,7 +16,6 @@
         <code>var</code> Parameter
       </span>
     </div>
-    <span>Click any card on the Sequence diagram to inspect details on the right</span>
   </div>
 </template>
 
