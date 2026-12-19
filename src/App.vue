@@ -27,6 +27,14 @@
           </router-link>
           <router-link
             class="nav-item"
+            :class="{ 'is-active': isAlReviewActive }"
+            to="/ALTaskReview"
+          >
+            <v-icon class="nav-item-icon" size="18">mdi-sitemap-outline</v-icon>
+            <span>AL Review</span>
+          </router-link>
+          <router-link
+            class="nav-item"
             :class="{ 'is-active': isAboutActive }"
             to="/about"
           >
@@ -135,6 +143,9 @@
       },
       isBlogActive () {
         return this.$route.name === 'home-blog' || this.$route.path.startsWith('/blog')
+      },
+      isAlReviewActive () {
+        return this.$route.name === 'ALTaskReview'
       },
       isAboutActive () {
         return this.$route.name === 'home-about'
@@ -319,6 +330,33 @@
   .fab-top {
     bottom: 16px !important;
     right: 16px !important;
+  }
+}
+
+/* Small phones: keep the 4 menu items on one line. */
+@media (max-width: 480px) {
+  .brand-name {
+    display: none;
+  }
+
+  .navbar-links {
+    gap: 2px;
+  }
+
+  .nav-item {
+    padding: 6px;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .navbar-inner {
+    gap: 4px;
+  }
+
+  .nav-item {
+    padding: 6px 4px;
+    font-size: 0.7rem;
   }
 }
 </style>

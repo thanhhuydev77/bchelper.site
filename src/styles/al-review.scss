@@ -1,0 +1,177 @@
+@use "sass:list";
+
+// AL Task Review Studio — shared primitives.
+// Global (not scoped) because the drawer, tooltip and dialog are teleported
+// outside the page; every class is prefixed `alr-` to avoid collisions.
+// Light / dark follows the app theme through `html.dark-mode` and the
+// variables in app.scss.
+
+// name: (base, strong-light, strong-dark)
+$alr-tones: (
+  "sky": (#0EA5E9, #0284C7, #38BDF8),
+  "indigo": (#6366F1, #4F46E5, #818CF8),
+  "emerald": (#10B981, #059669, #34D399),
+  "cyan": (#06B6D4, #0891B2, #22D3EE),
+  "amber": (#F59E0B, #D97706, #FBBF24),
+  "rose": (#F43F5E, #E11D48, #FB7185),
+  "violet": (#8B5CF6, #7C3AED, #A78BFA),
+  "blue": (#3B82F6, #2563EB, #60A5FA),
+  "slate": (#64748B, #475569, #94A3B8),
+);
+
+:root {
+  @each $name, $c in $alr-tones {
+    --alr-#{$name}: #{list.nth($c, 1)};
+    --alr-#{$name}-strong: #{list.nth($c, 2)};
+  }
+}
+
+html.dark-mode {
+  @each $name, $c in $alr-tones {
+    --alr-#{$name}-strong: #{list.nth($c, 3)};
+  }
+}
+
+// A tone class sets --tone / --tone-strong for the primitives below.
+@each $name, $c in $alr-tones {
+  .alr-tone-#{$name} {
+    --tone: var(--alr-#{$name});
+    --tone-strong: var(--alr-#{$name}-strong);
+  }
+}
+
+// ---- Primitives ------------------------------------------------------------
+
+.alr-scope .v-btn {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.alr-mono {
+  font-family: var(--font-mono);
+}
+
+.alr-muted {
+  color: var(--text-muted);
+}
+
+.alr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--tone-strong, var(--text-secondary));
+  background-color: color-mix(in srgb, var(--tone, #64748B) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone, #64748B) 32%, transparent);
+}
+
+.alr-soft {
+  background-color: color-mix(in srgb, var(--tone) 6%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--tone) 42%, transparent);
+}
+
+.alr-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background-color: var(--tone);
+}
+
+.alr-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  color: var(--tone-strong);
+  background-color: color-mix(in srgb, var(--tone) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 32%, transparent);
+}
+
+.alr-section-label {
+  margin: 0 0 8px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+// Segmented control (tabs / view filters).
+.alr-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.alr-seg__label {
+  padding: 0 6px;
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.alr-seg__btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: none;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &.is-active {
+    font-weight: 600;
+    color: var(--tone-strong, var(--brand-primary));
+    background-color: var(--bg-card);
+    border-color: var(--border-color);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+// AL code block, token classes come from utils/alHighlighter.js.
+.alr-code {
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.65;
+  color: var(--code-text);
+  background-color: var(--code-bg);
+  border: 1px solid var(--border-color);
+
+  .al-kw { color: #569CD6; }
+  .al-ctrl, .al-dir { color: #C586C0; }
+  .al-type, .al-attr { color: #4EC9B0; }
+  .al-fn { color: #DCDCAA; }
+  .al-prop { color: #9CDCFE; }
+  .al-str { color: #CE9178; }
+  .al-num { color: #B5CEA8; }
+  .al-cmt { color: #6A9955; font-style: italic; }
+}

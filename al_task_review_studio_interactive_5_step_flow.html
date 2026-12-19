@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AL Task Review Studio — Interactive 5-Step Flow</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+
+    .seq-msg {
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .seq-msg:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -10px rgba(56, 189, 248, 0.45);
+    }
+    .seq-msg.active {
+      box-shadow: 0 0 0 2px #38bdf8, 0 10px 25px -10px rgba(56, 189, 248, 0.5);
+    }
+
+    .cg-node {
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .cg-node:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px -4px rgba(56, 189, 248, 0.4);
+    }
+
+    #inspectorDrawer {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    #drawerBackdrop {
+      transition: opacity 0.2s ease;
+    }
+
+    #ioTooltip {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      max-width: 340px;
+    }
+    #ioTooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-950/90 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h6m8-6l3 3m0 0l-3 3m3-3H14"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight truncate">AL Task Review Studio</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+              CU 5763 · Whse.-Post Shipment
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+          <span class="text-slate-500 dark:text-slate-400">Progress:</span>
+          <span id="progressText" class="font-semibold text-emerald-600 dark:text-emerald-400">0/5</span>
+          <div class="w-14 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div id="progressBar" class="h-full bg-emerald-500 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <button id="openUnifiedImport" type="button"
+          class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20 font-semibold transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          Import JSON
+        </button>
+
+        <button id="themeToggle" type="button" title="Toggle Light / Dark theme"
+          class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Task Banner + Checklist Strip -->
+    <section class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="taskBadge" class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">Sample AL Task</span>
+          <span id="taskMeta" class="text-xs text-slate-500 dark:text-slate-400">Codeunit 5763 · Table 7320 → 7322</span>
+        </div>
+        <h2 id="taskTitle" class="text-base sm:text-lg font-semibold leading-snug">
+          Require Seal No. when posting Warehouse Shipment &amp; copy to Posted Header
+        </h2>
+      </div>
+
+      <div id="checklistStrip" class="flex flex-wrap gap-1.5 shrink-0"></div>
+    </section>
+
+    <!-- STEP 1: Business Flow Diagram -->
+    <section class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-blue-500/15 text-blue-600 dark:text-blue-400 text-xs font-bold border border-blue-500/30">1</span>
+          <div>
+            <h3 id="step1Title" class="text-sm font-semibold">Business Flow</h3>
+            <p id="step1Subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Confirm the operational goal before inspecting technical details</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="step1Badge" class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Flowchart</span>
+          <button id="toggleStep1" type="button" class="text-xs px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            Collapse
+          </button>
+        </div>
+      </div>
+
+      <div id="step1Body" class="p-4 sm:p-5 overflow-x-auto">
+        <div id="step1DiagramWrap" class="min-w-[680px]"></div>
+      </div>
+    </section>
+
+    <!-- STEP 1b: Table / Page Structure Changes -->
+    <section id="schemaSection" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center px-1.5 h-6 rounded-md bg-violet-500/15 text-violet-600 dark:text-violet-400 text-[11px] font-bold border border-violet-500/30">1b</span>
+          <div>
+            <h3 class="text-sm font-semibold">Table &amp; Page Structure Changes</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Displays 3–5 Tables/Pages per row · Driven by <code class="font-mono">step1b_schema</code></p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="hidden md:flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] font-medium" title="Cards per row">
+            <span class="px-1.5 text-[10px] text-slate-400">Cols:</span>
+            <button type="button" data-schema-cols="3" class="scol px-2 py-0.5 rounded transition-colors">3</button>
+            <button type="button" data-schema-cols="4" class="scol px-2 py-0.5 rounded transition-colors">4</button>
+            <button type="button" data-schema-cols="5" class="scol px-2 py-0.5 rounded transition-colors">5</button>
+          </div>
+
+          <div class="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] font-medium">
+            <button type="button" data-schema-view="both" class="sview px-2.5 py-1 rounded-md transition-colors">All</button>
+            <button type="button" data-schema-view="table" class="sview px-2.5 py-1 rounded-md transition-colors">TableExt</button>
+            <button type="button" data-schema-view="page" class="sview px-2.5 py-1 rounded-md transition-colors">PageExt</button>
+          </div>
+
+          <button id="toggleSchema" type="button" class="text-xs px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            Collapse
+          </button>
+        </div>
+      </div>
+
+      <div id="schemaBody" class="p-4">
+        <div id="schemaGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-stretch"></div>
+        <div id="schemaFooterBar" class="mt-3 rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300"></div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Interactive Sequence Diagrams -->
+    <section class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400 text-xs font-bold border border-sky-500/30">2</span>
+          <div>
+            <h3 class="text-sm font-semibold">Sequence Diagrams by Flow</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              <span class="font-medium text-amber-600 dark:text-amber-400">Hover</span> a card to preview Input/Output (Step 4) ·
+              <span class="font-medium text-sky-600 dark:text-sky-400">Click</span> to open Input/Output (4) &amp; Recursive Code Flow (5)
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div id="flowTabs" class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-950 p-1 rounded-lg border border-slate-200 dark:border-slate-800 overflow-x-auto max-w-full"></div>
+        </div>
+      </div>
+
+      <div id="flowMeta" class="px-4 py-2.5 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs"></div>
+
+      <div class="p-4 sm:p-6 overflow-x-auto">
+        <div id="sequenceContainer" class="min-w-[680px]"></div>
+      </div>
+    </section>
+
+    <!-- Legend -->
+    <div class="flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400 px-1">
+      <div class="flex flex-wrap items-center gap-4">
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span> Event Subscriber</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span> New Procedure</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Existing Helper</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-500 border border-dashed border-cyan-300"></span> AL Built-in (read-only)</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span> <code>var</code> Parameter</span>
+      </div>
+      <span>Click any card on the Sequence diagram to inspect details on the right</span>
+    </div>
+  </main>
+
+  <!-- Floating Hover Tooltip (Step 4 Preview) -->
+  <div id="ioTooltip" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-3.5 text-xs"></div>
+
+  <!-- Slide-over Backdrop -->
+  <div id="drawerBackdrop" class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px] opacity-0 pointer-events-none"></div>
+
+  <!-- Slide-over Inspector Drawer (Step 4 + Recursive Step 5) -->
+  <aside id="inspectorDrawer"
+    class="fixed top-0 right-0 z-50 h-full w-full sm:w-[540px] lg:w-[620px] bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col translate-x-full opacity-0 pointer-events-none">
+
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span id="drawerBadge" class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider"></span>
+          <span id="drawerObject" class="text-xs text-slate-500 dark:text-slate-400 font-mono truncate"></span>
+        </div>
+        <h3 id="drawerTitle" class="text-base font-semibold font-mono truncate"></h3>
+      </div>
+      <button id="closeDrawer" type="button" title="Close (Esc)"
+        class="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Recursive Breadcrumb Bar -->
+    <div id="drawerBreadcrumb" class="px-5 py-2.5 bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 text-[11px] overflow-x-auto whitespace-nowrap"></div>
+
+    <!-- Drawer Body -->
+    <div id="drawerBody" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
+  </aside>
+
+  <!-- Unified Import JSON Modal -->
+  <div id="unifiedModalBackdrop" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div class="w-full max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold">Import Review JSON (Unified Bundle)</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            Import <strong>all 4 keys</strong> or only <strong>1–2 keys</strong> to update partially:
+            <code class="font-mono text-indigo-500">task</code>,
+            <code class="font-mono text-blue-500">step1_business</code>,
+            <code class="font-mono text-violet-500">step1b_schema</code>,
+            <code class="font-mono text-sky-500">step2_4_5_flows</code>
+          </p>
+        </div>
+        <button id="closeUnifiedModal" type="button" class="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3 overflow-y-auto flex-1">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="unifiedFileInput" class="cursor-pointer inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 font-medium transition-colors">
+              <svg class="w-3.5 h-3.5 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+              </svg>
+              Choose .json file
+            </label>
+            <input id="unifiedFileInput" type="file" accept=".json,application/json" class="hidden" />
+            <button id="copyUnifiedTemplate" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              Copy Template JSON
+            </button>
+            <button id="downloadUnifiedTemplate" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 font-medium transition-colors">
+              Download Template JSON
+            </button>
+            <button id="downloadUnifiedJson" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              Download Current JSON
+            </button>
+            <button id="copyJsonGuide" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-medium transition-colors">
+              Copy Guide
+            </button>
+            <button id="downloadJsonGuide" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-medium transition-colors">
+              Download Guide (.md)
+            </button>
+          </div>
+          <button id="resetUnifiedDefault" type="button" class="text-xs px-2.5 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors">
+            Reset Default
+          </button>
+        </div>
+
+        <div id="detectedKeysBar" class="flex flex-wrap items-center gap-1.5 text-[10.5px]"></div>
+
+        <textarea id="unifiedJsonInput" rows="15" spellcheck="false"
+          class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-[11px] font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-500/50"></textarea>
+
+        <div id="unifiedImportError" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 px-3 py-2 text-xs"></div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50 dark:bg-slate-950/60">
+        <button id="cancelUnifiedImport" type="button" class="text-xs px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          Cancel
+        </button>
+        <button id="applyUnifiedImport" type="button" class="text-xs px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold shadow-sm transition-colors">
+          Apply &amp; Refresh View
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] px-3.5 py-2 rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    // =========================================================================
+    // DEFAULT DATA — ENGLISH SAMPLE TASK (WAREHOUSE SHIPMENT POSTING)
+    // =========================================================================
+    const DEFAULT_TASK_META = {
+      badge: 'Sample AL Task',
+      meta: 'Codeunit 5763 · Table 7320 → 7322',
+      title: 'Require Seal No. when posting Warehouse Shipment & copy to Posted Header'
+    };
+
+    const DEFAULT_STEP1_DATA = {
+      title: 'Business Flow',
+      subtitle: 'Confirm the operational goal before inspecting technical details',
+      diagramType: 'Flowchart',
+      nodes: [
+        { id: 'start', type: 'start', label: 'Warehouse user clicks Post', sub: 'Warehouse Shipment' },
+        { id: 'c1', type: 'decision', label: 'Seal check required?' },
+        { id: 'c2', type: 'decision', label: 'Seal No. entered?' },
+        { id: 'err', type: 'error', label: 'Error & Block Post', sub: '(Transaction rollback)' },
+        { id: 'post', type: 'success', label: 'Post succeeded' },
+        { id: 'saved', type: 'success', label: 'Save Seal No.', sub: 'Posted Header' }
+      ],
+      edges: [
+        { from: 'start', to: 'c1' },
+        { from: 'c1', to: 'post', label: 'No (skip check)', style: 'success', route: 'top' },
+        { from: 'c1', to: 'c2', label: 'Yes' },
+        { from: 'c2', to: 'err', label: 'Missing', style: 'error' },
+        { from: 'c2', to: 'post', label: 'Yes', style: 'success' },
+        { from: 'post', to: 'saved', style: 'success' }
+      ]
+    };
+
+    const DEFAULT_SCHEMA_DATA = {
+      relations: 'Location (14) —(check flag)→ Whse. Shpt. Hdr (7320) —(copy Code[30])→ Posted Shpt. Hdr (7322)',
+      checkNote: 'Matching type & length: Code[30]',
+      items: [
+        {
+          id: 'location',
+          title: 'Location',
+          subtitle: 'Control setup',
+          role: 'Setup',
+          color: 'violet',
+          table: {
+            title: 'TableExt · Location (14)',
+            badge: '+1 field',
+            fields: [
+              { name: 'Code', meta: 'PK · Code[10]', isNew: false },
+              { name: 'Require Seal Check', meta: 'Boolean', isNew: true }
+            ]
+          },
+          page: {
+            title: 'PageExt · Location Card (5703)',
+            badge: 'UI',
+            group: 'Warehouse',
+            changes: ['+ addlast(Warehouse): Require Seal Check']
+          }
+        },
+        {
+          id: 'whse_shpt',
+          title: 'Warehouse Shipment Header',
+          subtitle: 'Source document (input)',
+          role: 'Source',
+          color: 'sky',
+          table: {
+            title: 'TableExt · Whse. Shpt. Hdr (7320)',
+            badge: '+1 field',
+            fields: [
+              { name: 'No.', meta: 'PK · Code[20]', isNew: false },
+              { name: 'Location Code', meta: 'FK → Table 14', isNew: false },
+              { name: 'Seal No.', meta: 'Code[30]', isNew: true }
+            ]
+          },
+          page: {
+            title: 'PageExt · Whse. Shipment (7335)',
+            badge: 'Editable',
+            group: 'Shipping',
+            changes: ['+ addafter("Shipping Agent"): Seal No.']
+          }
+        },
+        {
+          id: 'posted_shpt',
+          title: 'Posted Whse. Shipment Header',
+          subtitle: 'Posted document (audit)',
+          role: 'Posted',
+          color: 'emerald',
+          table: {
+            title: 'TableExt · Posted Shpt. Hdr (7322)',
+            badge: '+1 field',
+            fields: [
+              { name: 'No.', meta: 'PK · Code[20]', isNew: false },
+              { name: 'Seal No.', meta: 'Code[30]', isNew: true }
+            ]
+          },
+          page: {
+            title: 'PageExt · Posted Whse. Shpt (7340)',
+            badge: 'Read-only',
+            group: 'Shipping',
+            changes: ['+ Editable = false · Seal No.']
+          }
+        }
+      ]
+    };
+
+    let FLOWS = [
+      {
+        id: 'validate',
+        tabLabel: 'Flow A · Validate Before Post',
+        description: 'Ensure Seal No. is populated before Codeunit 5763 inserts the posted shipment header.',
+        participants: [
+          { id: 'page', name: 'Whse. Shipment', sub: 'Page 7335' },
+          { id: 'cu5763', name: 'Whse.-Post Shipment', sub: 'Codeunit 5763' },
+          { id: 'sub', name: 'WhseShpt EventSub', sub: 'Custom Codeunit' },
+          { id: 'loc', name: 'Location', sub: 'Table 14' }
+        ],
+        messages: [
+          {
+            id: 'onBeforeInsertValidate',
+            step: '1',
+            from: 0, to: 1,
+            label: 'Post (Ship / Ship & Invoice)',
+            fnId: 'postTrigger',
+            kind: 'event',
+            note: 'Triggered from the Post action on the page.'
+          },
+          {
+            id: 'subEventValidate',
+            step: '2',
+            from: 1, to: 2,
+            label: 'OnBeforePostedWhseShptHeaderInsert',
+            fnId: 'subEntryValidate',
+            kind: 'event',
+            note: 'Standard Microsoft event hook on CU 5763.'
+          },
+          {
+            id: 'callValidateSeal',
+            step: '3',
+            from: 2, to: 2,
+            label: 'ValidateSealNo(WhseShptHeader)',
+            fnId: 'validateSealNo',
+            kind: 'new',
+            note: 'Blocks posting when empty and location enforces seal check.'
+          },
+          {
+            id: 'callIsSealEnabled',
+            step: '3.1',
+            from: 2, to: 3,
+            label: 'IsSealCheckEnabled(LocationCode)',
+            fnId: 'isSealCheckEnabled',
+            kind: 'helper',
+            note: 'Reads location flag using SetLoadFields + Get().'
+          }
+        ]
+      },
+      {
+        id: 'copy',
+        tabLabel: 'Flow B · Copy to Posted Header',
+        description: 'Copy Seal No. from Warehouse Shipment Header to Posted Whse. Shipment Header before Insert.',
+        participants: [
+          { id: 'cu5763', name: 'Whse.-Post Shipment', sub: 'Codeunit 5763' },
+          { id: 'sub', name: 'WhseShpt EventSub', sub: 'Custom Codeunit' },
+          { id: 'posted', name: 'Posted Whse. Shpt.', sub: 'Table 7322' }
+        ],
+        messages: [
+          {
+            id: 'subEventCopy',
+            step: '1',
+            from: 0, to: 1,
+            label: 'OnBeforePostedWhseShptHeaderInsert',
+            fnId: 'subEntryCopy',
+            kind: 'event',
+            note: 'Passes var PostedWhseShptHeader for field assignment.'
+          },
+          {
+            id: 'callCopyFields',
+            step: '2',
+            from: 1, to: 2,
+            label: 'CopyCustomFieldsToPosted(Src, var Dst)',
+            fnId: 'copyCustomFields',
+            kind: 'new',
+            note: 'Assigns custom field only; no Modify/Insert call.'
+          },
+          {
+            id: 'doInsert',
+            step: '3',
+            from: 0, to: 2,
+            label: 'PostedWhseShptHeader.Insert(true)',
+            fnId: 'postedInsert',
+            kind: 'helper',
+            note: 'Standard BC inserts the record inside the original transaction.'
+          }
+        ]
+      }
+    ];
+
+    let FUNCTIONS = {
+      postTrigger: {
+        name: 'PostActionOnPage()',
+        purpose: 'Start Warehouse Shipment posting routine',
+        object: 'Page 7335 · Warehouse Shipment',
+        badge: 'Base App',
+        kind: 'event',
+        summary: 'The Post action on Warehouse Shipment invokes Codeunit 5763 ("Whse.-Post Shipment").',
+        inputs: [
+          { name: 'Rec', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Current open document' }
+        ],
+        outputs: [
+          { name: 'Execution', type: 'Run CU 5763', note: 'Calls WhsePostShipment.Run(Rec)' }
+        ],
+        sideEffects: ['Starts standard BC posting transaction'],
+        cfg: [
+          { type: 'start', text: 'User clicks Post (Ship / Ship & Invoice)' },
+          { type: 'process', text: 'Call WhsePostShipment.Run(Rec)', fnId: 'subEntryValidate' },
+          { type: 'end', text: 'Control passes to Codeunit 5763' }
+        ],
+        alCode: `// Base Application - Page 7335\nWhsePostShipment.Run(Rec);`
+      },
+      subEntryValidate: {
+        name: 'OnBeforePostedWhseShptHeaderInsert',
+        purpose: 'Validate & copy fields before inserting Posted Header',
+        object: 'Custom Codeunit · WhseShpt EventSub',
+        badge: 'Event Subscriber',
+        kind: 'event',
+        summary: 'Entry point subscribed to the standard Codeunit 5763 event to run validation and field copy.',
+        inputs: [
+          { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Target record before Insert' },
+          { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Read-only source record' }
+        ],
+        outputs: [
+          { name: 'Error / Proceed', type: 'Void', note: 'Blocks posting if ValidateSealNo throws' }
+        ],
+        sideEffects: ['No Commit()', 'On Error, BC rolls back the entire transaction'],
+        cfg: [
+          { type: 'start', text: 'OnBeforePostedWhseShptHeaderInsert' },
+          { type: 'process', text: 'ValidateSealNo(WhseShptHeader)', fnId: 'validateSealNo' },
+          { type: 'process', text: 'CopyCustomFieldsToPosted(WhseShptHeader, PostedWhseShptHeader)', fnId: 'copyCustomFields' },
+          { type: 'end', text: 'Return control to CU 5763 for Insert' }
+        ],
+        alCode: `[EventSubscriber(ObjectType::Codeunit, Codeunit::"Whse.-Post Shipment", 'OnBeforePostedWhseShptHeaderInsert', '', false, false)]\nlocal procedure HandleBeforePostedWhseShptHeaderInsert(\n    var PostedWhseShptHeader: Record "Posted Whse. Shipment Header";\n    WhseShptHeader: Record "Warehouse Shipment Header")\nbegin\n    ValidateSealNo(WhseShptHeader);\n    CopyCustomFieldsToPosted(WhseShptHeader, PostedWhseShptHeader);\nend;`
+      },
+      subEntryCopy: {
+        name: 'OnBeforePostedWhseShptHeaderInsert',
+        purpose: 'Assign custom fields before Posted Header Insert',
+        object: 'Custom Codeunit · WhseShpt EventSub',
+        badge: 'Event Subscriber',
+        kind: 'event',
+        summary: 'Standard event raised right before Insert so custom fields are saved within the same transaction.',
+        inputs: [
+          { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Mutates custom fields in memory' },
+          { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Read-only source' }
+        ],
+        outputs: [
+          { name: 'PostedWhseShptHeader', type: 'var mutated', note: 'Seal No. populated before Insert' }
+        ],
+        sideEffects: ['Does not call Insert()/Modify() manually'],
+        cfg: [
+          { type: 'start', text: 'Receive var PostedWhseShptHeader from CU 5763' },
+          { type: 'process', text: 'Call CopyCustomFieldsToPosted(...)', fnId: 'copyCustomFields' },
+          { type: 'end', text: 'Return so CU 5763 executes Insert(true)' }
+        ],
+        alCode: `CopyCustomFieldsToPosted(WhseShptHeader, PostedWhseShptHeader);`
+      },
+      validateSealNo: {
+        name: 'ValidateSealNo',
+        purpose: 'Block posting if Seal No. is required but missing',
+        object: 'Custom Codeunit · WhseShpt EventSub',
+        badge: 'New Procedure',
+        kind: 'new',
+        summary: 'Checks whether the location enforces seal tracking; if enabled, Seal No. must be non-empty.',
+        inputs: [
+          { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Passed by value to preserve filters/state' }
+        ],
+        outputs: [
+          { name: 'Void / Error', type: 'Validation', note: 'Throws Error if Seal No. is blank' }
+        ],
+        sideEffects: ['No database writes', 'No Commit()'],
+        cfg: [
+          { type: 'start', text: 'Start ValidateSealNo(WhseShptHeader)' },
+          {
+            type: 'decision',
+            text: 'Does location require seal check?',
+            fnId: 'isSealCheckEnabled',
+            noBranch: [
+              { type: 'exit', text: 'Exit (skip check)' },
+              { type: 'end', text: 'End' }
+            ],
+            yesBranch: [
+              {
+                type: 'decision',
+                text: 'Is Seal No. empty?',
+                yesBranch: [
+                  { type: 'error', text: 'Error / TestField("Seal No.")', fnId: 'stdTestField' },
+                  { type: 'end', text: 'Stop & Rollback' }
+                ],
+                noBranch: [
+                  { type: 'end', text: 'Valid' }
+                ]
+              }
+            ]
+          }
+        ],
+        alCode: `local procedure ValidateSealNo(WhseShptHeader: Record "Warehouse Shipment Header")\nbegin\n    if not IsSealCheckEnabled(WhseShptHeader."Location Code") then\n        exit;\n\n    WhseShptHeader.TestField("Seal No.");\nend;`
+      },
+      isSealCheckEnabled: {
+        name: 'IsSealCheckEnabled',
+        purpose: 'Check if location enables seal tracking',
+        object: 'Custom Codeunit · Setup Helper',
+        badge: 'Existing Helper',
+        kind: 'helper',
+        summary: 'Reusable helper loading only a single boolean column from Location for minimal SQL overhead.',
+        inputs: [
+          { name: 'LocationCode', type: 'Code[10]', isVar: false, note: 'Location code from shipment header' }
+        ],
+        outputs: [
+          { name: 'Return', type: 'Boolean', note: 'true when Require Seal Check is enabled' }
+        ],
+        sideEffects: ['Reads Table 14 (Location) using SetLoadFields'],
+        cfg: [
+          { type: 'start', text: 'Start IsSealCheckEnabled(LocationCode)' },
+          {
+            type: 'decision',
+            text: 'Is Location Code empty?',
+            yesBranch: [
+              { type: 'exit', text: 'exit(false)' },
+              { type: 'end', text: 'Return false' }
+            ],
+            noBranch: [
+              { type: 'process', text: 'Location.SetLoadFields("Require Seal Check")', fnId: 'stdSetLoadFields' },
+              {
+                type: 'decision',
+                text: 'Location found by PK?',
+                fnId: 'stdRecordGet',
+                yesBranch: [
+                  { type: 'exit', text: 'exit(Require Seal Check)' },
+                  { type: 'end', text: 'Return flag' }
+                ],
+                noBranch: [
+                  { type: 'exit', text: 'exit(false)' },
+                  { type: 'end', text: 'Return false' }
+                ]
+              }
+            ]
+          }
+        ],
+        alCode: `procedure IsSealCheckEnabled(LocationCode: Code[10]): Boolean\nvar\n    Location: Record Location;\nbegin\n    if LocationCode = '' then\n        exit(false);\n\n    Location.SetLoadFields("Require Seal Check");\n    if Location.Get(LocationCode) then\n        exit(Location."Require Seal Check");\n\n    exit(false);\nend;`
+      },
+      copyCustomFields: {
+        name: 'CopyCustomFieldsToPosted',
+        purpose: 'Copy Seal No. to Posted Header',
+        object: 'Custom Codeunit · WhseShpt EventSub',
+        badge: 'New Procedure',
+        kind: 'new',
+        summary: 'Copies Seal No. from source header to posted target header right before Insert.',
+        inputs: [
+          { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Source record (read-only)' },
+          { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Target record (mutated)' }
+        ],
+        outputs: [
+          { name: 'PostedWhseShptHeader."Seal No."', type: 'Code[30]', note: 'Assigned from source' }
+        ],
+        sideEffects: ['In-memory var assignment — NO Modify()/Insert()'],
+        cfg: [
+          { type: 'start', text: 'Start CopyCustomFieldsToPosted(Src, var Dst)' },
+          { type: 'process', text: 'Dst."Seal No." := Src."Seal No."' },
+          { type: 'end', text: 'Done (awaiting CU 5763 Insert)' }
+        ],
+        alCode: `local procedure CopyCustomFieldsToPosted(\n    WhseShptHeader: Record "Warehouse Shipment Header";\n    var PostedWhseShptHeader: Record "Posted Whse. Shipment Header")\nbegin\n    PostedWhseShptHeader."Seal No." := WhseShptHeader."Seal No.";\nend;`
+      },
+      postedInsert: {
+        name: 'PostedWhseShptHeader.Insert(true)',
+        purpose: 'Save posted document to database',
+        object: 'Codeunit 5763 → Table 7322',
+        badge: 'Base App',
+        kind: 'helper',
+        summary: 'Microsoft Base Application inserts the Posted Whse. Shipment Header row.',
+        inputs: [
+          { name: 'RunTrigger', type: 'Boolean (true)', isVar: false, note: 'Executes standard OnInsert trigger' }
+        ],
+        outputs: [
+          { name: 'DB Record', type: 'Inserted Row', note: 'Stores standard + custom fields' }
+        ],
+        sideEffects: ['Writes to Table 7322 inside posting transaction'],
+        cfg: [
+          { type: 'start', text: 'Receive PostedWhseShptHeader with Seal No.' },
+          { type: 'process', text: 'Execute Insert(true) in transaction', fnId: 'stdOnInsertTrigger' },
+          { type: 'end', text: 'Posted Header saved' }
+        ],
+        alCode: `// Base Application - Codeunit 5763\nOnBeforePostedWhseShptHeaderInsert(PostedWhseShptHeader, WhseShptHeader);\nPostedWhseShptHeader.Insert(true);`
+      },
+      stdTestField: {
+        name: 'Record.TestField("Seal No.")',
+        purpose: 'Throw standard error if Seal No. is blank',
+        object: 'AL Built-in Method · System',
+        badge: 'AL Built-in',
+        kind: 'std',
+        summary: 'Built-in AL assertion: verifies the field is non-empty/non-zero; otherwise throws a runtime Error and rolls back.',
+        inputs: [
+          { name: 'Field', type: 'Code[30] ("Seal No.")', isVar: false, note: 'Field on Warehouse Shipment Header' }
+        ],
+        outputs: [
+          { name: 'Void / Error', type: 'Assertion', note: 'Throws standard error if blank' }
+        ],
+        sideEffects: ['Rolls back active posting transaction on failure'],
+        cfg: [
+          { type: 'start', text: 'TestField("Seal No.")' },
+          {
+            type: 'decision',
+            text: 'Is value blank?',
+            yesBranch: [
+              { type: 'error', text: 'Runtime Error & Rollback' },
+              { type: 'end', text: 'Stop' }
+            ],
+            noBranch: [
+              { type: 'end', text: 'Valid' }
+            ]
+          }
+        ],
+        alCode: `// AL Built-in\nWhseShptHeader.TestField("Seal No.");`
+      },
+      stdSetLoadFields: {
+        name: 'Location.SetLoadFields(...)',
+        purpose: 'Load only Require Seal Check from SQL',
+        object: 'AL Built-in Method · System',
+        badge: 'AL Built-in',
+        kind: 'std',
+        summary: 'Optimizes the SQL SELECT statement to fetch only "Require Seal Check" instead of all columns.',
+        inputs: [
+          { name: 'FieldList', type: '"Require Seal Check"', isVar: false, note: 'Minimal column list' }
+        ],
+        outputs: [
+          { name: 'Query Hint', type: 'Void', note: 'Applied to the next Get/Find call' }
+        ],
+        sideEffects: ['No immediate DB query; hints next read'],
+        cfg: [
+          { type: 'start', text: 'SetLoadFields("Require Seal Check")' },
+          { type: 'process', text: 'Mark minimal column list' },
+          { type: 'end', text: 'Ready for Location.Get()' }
+        ],
+        alCode: `// AL Built-in\nLocation.SetLoadFields("Require Seal Check");`
+      },
+      stdRecordGet: {
+        name: 'Location.Get(LocationCode)',
+        purpose: 'Fetch Location record by Primary Key',
+        object: 'AL Built-in Method · System',
+        badge: 'AL Built-in',
+        kind: 'std',
+        summary: 'Retrieves a single record by Primary Key (Code). Wrapped in if so it returns Boolean instead of throwing.',
+        inputs: [
+          { name: 'LocationCode', type: 'Code[10]', isVar: false, note: 'Primary Key for Location (Table 14)' }
+        ],
+        outputs: [
+          { name: 'Return', type: 'Boolean', note: 'true if record exists' }
+        ],
+        sideEffects: ['Executes 1 SELECT ... WHERE Code = @LocationCode'],
+        cfg: [
+          { type: 'start', text: 'Location.Get(LocationCode)' },
+          {
+            type: 'decision',
+            text: 'Record exists in DB?',
+            yesBranch: [
+              { type: 'exit', text: 'Load record & return true' },
+              { type: 'end', text: 'true' }
+            ],
+            noBranch: [
+              { type: 'exit', text: 'Return false' },
+              { type: 'end', text: 'false' }
+            ]
+          }
+        ],
+        alCode: `// AL Built-in\nif Location.Get(LocationCode) then\n    exit(Location."Require Seal Check");`
+      },
+      stdOnInsertTrigger: {
+        name: 'Table 7322 · OnInsert()',
+        purpose: 'Run standard logic on Posted Header insert',
+        object: 'Base App · Posted Whse. Shipment Header',
+        badge: 'AL Built-in',
+        kind: 'std',
+        summary: 'Standard table trigger executed when Insert(true) runs on Posted Whse. Shipment Header.',
+        inputs: [
+          { name: 'Rec', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Record containing Seal No.' }
+        ],
+        outputs: [
+          { name: 'Row Saved', type: 'DB Commit (deferred)', note: 'Shares transaction with Codeunit 5763' }
+        ],
+        sideEffects: ['Inserts row into Table 7322'],
+        cfg: [
+          { type: 'start', text: 'Trigger OnInsert()' },
+          { type: 'process', text: 'Run Microsoft standard logic' },
+          { type: 'end', text: 'Insert complete' }
+        ],
+        alCode: `// Base App Trigger\n// Invoked by PostedWhseShptHeader.Insert(true);`
+      }
+    };
+
+    const DEFAULT_FLOWS_DATA = JSON.parse(JSON.stringify({ flows: FLOWS, functions: FUNCTIONS }));
+
+    const CHECKLIST_ITEMS = [
+      { id: 's1', label: '1. Business' },
+      { id: 's1b', label: '1b. Table/Page' },
+      { id: 's2', label: '2. Sequence' },
+      { id: 's4', label: '4. Input/Output' },
+      { id: 's5', label: '5. Code Flow' }
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const state = {
+      activeFlowId: 'validate',
+      selectedFnId: null,
+      fnStack: [],
+      step1Collapsed: false,
+      schemaCollapsed: false,
+      schemaView: 'both',
+      schemaCols: 3,
+      showStdCalls: true,
+      checkedSteps: loadCheckedSteps(),
+      taskMeta: null,
+      step1Data: null,
+      schemaData: null
+    };
+
+    function loadCheckedSteps() {
+      try {
+        const raw = localStorage.getItem('al_review_checked');
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) { return {}; }
+    }
+
+    function saveCheckedSteps() {
+      try { localStorage.setItem('al_review_checked', JSON.stringify(state.checkedSteps)); } catch (e) {}
+    }
+
+    // =========================================================================
+    // UTILITIES
+    // =========================================================================
+    function kindStyles(kind) {
+      if (kind === 'event') {
+        return {
+          bar: 'bg-sky-500',
+          badge: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30',
+          card: 'border-sky-500/40 bg-sky-500/5 hover:border-sky-400'
+        };
+      }
+      if (kind === 'helper') {
+        return {
+          bar: 'bg-emerald-500',
+          badge: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30',
+          card: 'border-emerald-500/40 bg-emerald-500/5 hover:border-emerald-400'
+        };
+      }
+      if (kind === 'std') {
+        return {
+          bar: 'bg-cyan-500',
+          badge: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30',
+          card: 'border-dashed border-cyan-500/50 bg-cyan-500/5 hover:border-cyan-400'
+        };
+      }
+      return {
+        bar: 'bg-indigo-500',
+        badge: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30',
+        card: 'border-indigo-500/40 bg-indigo-500/5 hover:border-indigo-400'
+      };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'pointer-events-none');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'pointer-events-none');
+      }, 1800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function wrapSvgText(text, maxLen = 22) {
+      const words = String(text).split(' ');
+      const lines = [];
+      let line = '';
+      for (const w of words) {
+        if ((line + ' ' + w).trim().length > maxLen && line) {
+          lines.push(line);
+          line = w;
+        } else {
+          line = (line + ' ' + w).trim();
+        }
+      }
+      if (line) lines.push(line);
+      return lines.slice(0, 3);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast('Copied to clipboard'))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied to clipboard');
+      } catch (e) {
+        showToast('Copy failed — please copy manually');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // CHECKLIST & TASK BANNER
+    // =========================================================================
+    function renderChecklist() {
+      const strip = document.getElementById('checklistStrip');
+      strip.innerHTML = CHECKLIST_ITEMS.map(item => {
+        const checked = !!state.checkedSteps[item.id];
+        return `
+          <button type="button" data-check="${item.id}"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              checked
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400'
+            }">
+            <span class="w-3.5 h-3.5 rounded flex items-center justify-center border ${
+              checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-400 dark:border-slate-600'
+            }">
+              ${checked ? '<svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </span>
+            ${item.label}
+          </button>
+        `;
+      }).join('');
+
+      strip.querySelectorAll('[data-check]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-check');
+          state.checkedSteps[id] = !state.checkedSteps[id];
+          saveCheckedSteps();
+          renderChecklist();
+        });
+      });
+
+      const done = CHECKLIST_ITEMS.filter(i => state.checkedSteps[i.id]).length;
+      const pct = Math.round((done / CHECKLIST_ITEMS.length) * 100);
+      document.getElementById('progressText').textContent = `${done}/${CHECKLIST_ITEMS.length}`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+    }
+
+    function loadTaskMeta() {
+      try {
+        const raw = localStorage.getItem('al_review_task_meta');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.title) return parsed;
+        }
+      } catch (e) {}
+      return { ...DEFAULT_TASK_META };
+    }
+
+    function saveTaskMeta(data) {
+      try { localStorage.setItem('al_review_task_meta', JSON.stringify(data)); } catch (e) {}
+    }
+
+    function renderTaskMeta(task) {
+      if (!task) return;
+      if (task.badge) document.getElementById('taskBadge').textContent = task.badge;
+      if (task.meta) document.getElementById('taskMeta').textContent = task.meta;
+      if (task.title) document.getElementById('taskTitle').textContent = task.title;
+    }
+
+    // =========================================================================
+    // STEP 1: BUSINESS FLOW AUTO-LAYOUT SVG
+    // =========================================================================
+    function loadStep1Data() {
+      try {
+        const raw = localStorage.getItem('al_review_step1_data');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (validateStep1Data(parsed).ok) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STEP1_DATA));
+    }
+
+    function saveStep1Data(data) {
+      try { localStorage.setItem('al_review_step1_data', JSON.stringify(data)); } catch (e) {}
+    }
+
+    function validateStep1Data(obj) {
+      if (!obj || typeof obj !== 'object') return { ok: false, error: 'Value must be a JSON object.' };
+      if (!Array.isArray(obj.nodes) || obj.nodes.length === 0) return { ok: false, error: 'Missing or empty "nodes" array.' };
+      if (!Array.isArray(obj.edges)) return { ok: false, error: 'Missing "edges" array (may be empty []).' };
+
+      const ids = new Set();
+      const allowedTypes = new Set(['start', 'process', 'decision', 'error', 'success']);
+      for (const n of obj.nodes) {
+        if (!n || !n.id || !n.label) return { ok: false, error: 'Each node must include "id" and "label".' };
+        if (ids.has(n.id)) return { ok: false, error: `Duplicate node id: "${n.id}".` };
+        if (n.type && !allowedTypes.has(n.type)) return { ok: false, error: `Invalid type "${n.type}" on node "${n.id}".` };
+        ids.add(n.id);
+      }
+      for (const e of obj.edges) {
+        if (!e || !ids.has(e.from) || !ids.has(e.to)) {
+          return { ok: false, error: `Edge references unknown node: "${e?.from}" -> "${e?.to}".` };
+        }
+      }
+      return { ok: true };
+    }
+
+    function renderStep1Diagram(data) {
+      document.getElementById('step1Title').textContent = data.title || 'Business Flow';
+      document.getElementById('step1Subtitle').textContent = data.subtitle || 'Imported from JSON';
+      document.getElementById('step1Badge').textContent = data.diagramType || 'Flowchart';
+
+      const wrap = document.getElementById('step1DiagramWrap');
+      const nodeMap = new Map(data.nodes.map(n => [n.id, n]));
+      const outEdges = new Map();
+      const inDeg = new Map();
+      data.nodes.forEach(n => { outEdges.set(n.id, []); inDeg.set(n.id, 0); });
+      data.edges.forEach(e => {
+        outEdges.get(e.from).push(e);
+        inDeg.set(e.to, (inDeg.get(e.to) || 0) + 1);
+      });
+
+      const colOf = new Map();
+      const rowOf = new Map();
+      const roots = data.nodes.filter(n => n.type === 'start' || inDeg.get(n.id) === 0);
+      const queue = roots.length ? [roots[0].id] : [data.nodes[0].id];
+      colOf.set(queue[0], 0);
+      rowOf.set(queue[0], 0);
+
+      while (queue.length) {
+        const cur = queue.shift();
+        const c = colOf.get(cur);
+        for (const e of outEdges.get(cur) || []) {
+          const target = nodeMap.get(e.to);
+          if (!target) continue;
+          if (target.type === 'error' || e.style === 'error') {
+            if (!colOf.has(target.id)) {
+              colOf.set(target.id, c);
+              rowOf.set(target.id, 1);
+            }
+            continue;
+          }
+          if (e.route === 'top' && colOf.has(target.id)) continue;
+          const nextCol = e.route === 'top' ? c + 2 : c + 1;
+          if (!colOf.has(target.id)) {
+            colOf.set(target.id, nextCol);
+            rowOf.set(target.id, 0);
+            queue.push(target.id);
+          }
+        }
+      }
+
+      let maxCol = Math.max(0, ...Array.from(colOf.values()));
+      const colCounts = new Map();
+      data.nodes.forEach(n => {
+        if (!colOf.has(n.id)) {
+          maxCol += 1;
+          colOf.set(n.id, maxCol);
+          rowOf.set(n.id, 0);
+        }
+        const key = `${colOf.get(n.id)}:${rowOf.get(n.id)}`;
+        const stackIdx = colCounts.get(key) || 0;
+        if (stackIdx > 0) rowOf.set(n.id, rowOf.get(n.id) + stackIdx);
+        colCounts.set(key, stackIdx + 1);
+      });
+
+      const finalMaxCol = Math.max(0, ...Array.from(colOf.values()));
+      const finalMaxRow = Math.max(0, ...Array.from(rowOf.values()));
+      const colSpacing = 178;
+      const rowSpacing = 112;
+      const padX = 95;
+      const hasTopRoute = data.edges.some(e => e.route === 'top' || (colOf.get(e.to) - colOf.get(e.from) > 1 && rowOf.get(e.from) === rowOf.get(e.to)));
+      const padY = hasTopRoute ? 96 : 64;
+      const svgW = Math.max(760, finalMaxCol * colSpacing + padX * 2 + 20);
+      const svgH = Math.max(finalMaxRow > 0 ? 250 : 165, finalMaxRow * rowSpacing + padY + 95);
+
+      const pos = new Map();
+      data.nodes.forEach(n => {
+        const x = padX + colOf.get(n.id) * colSpacing;
+        const y = padY + rowOf.get(n.id) * rowSpacing;
+        const w = n.type === 'decision' ? 156 : 144;
+        const h = n.type === 'decision' ? 88 : 58;
+        pos.set(n.id, { x, y, w, h });
+      });
+
+      const edgesSvg = data.edges.map(e => {
+        const a = pos.get(e.from);
+        const b = pos.get(e.to);
+        if (!a || !b) return '';
+        const isErr = e.style === 'error' || nodeMap.get(e.to)?.type === 'error';
+        const isOk = e.style === 'success';
+        const strokeCls = isErr ? 'stroke-rose-500' : isOk ? 'stroke-emerald-500' : 'stroke-slate-400 dark:stroke-slate-500';
+        const textCls = isErr ? 'fill-rose-500' : isOk ? 'fill-emerald-600 dark:fill-emerald-400' : 'fill-slate-600 dark:fill-slate-300';
+        const marker = isErr ? 'url(#s1ArrowRed)' : isOk ? 'url(#s1ArrowGreen)' : 'url(#s1ArrowGray)';
+
+        const colDiff = (colOf.get(e.to) - colOf.get(e.from));
+        if (e.route === 'top' || (colDiff > 1 && rowOf.get(e.from) === rowOf.get(e.to))) {
+          const topY = Math.min(a.y - a.h / 2, b.y - b.h / 2) - 28;
+          const d = `M ${a.x} ${a.y - a.h / 2} L ${a.x} ${topY} L ${b.x} ${topY} L ${b.x} ${b.y - b.h / 2 - 2}`;
+          return `
+            <path d="${d}" fill="none" class="${strokeCls}" stroke-width="2" marker-end="${marker}"/>
+            ${e.label ? `<text x="${(a.x + b.x) / 2}" y="${topY - 7}" class="${textCls}" font-size="11" font-weight="600" text-anchor="middle">${escapeHtml(e.label)}</text>` : ''}
+          `;
+        }
+        if (colOf.get(e.from) === colOf.get(e.to) && b.y > a.y) {
+          const x1 = a.x, y1 = a.y + a.h / 2;
+          const x2 = b.x, y2 = b.y - b.h / 2 - 2;
+          return `
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${strokeCls}" stroke-width="2" marker-end="${marker}"/>
+            ${e.label ? `<text x="${x1 - 9}" y="${(y1 + y2) / 2 + 4}" class="${textCls}" font-size="11" font-weight="600" text-anchor="end">${escapeHtml(e.label)}</text>` : ''}
+          `;
+        }
+        const x1 = a.x + a.w / 2, y1 = a.y;
+        const x2 = b.x - b.w / 2 - 2, y2 = b.y;
+        if (Math.abs(y1 - y2) < 4) {
+          return `
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${strokeCls}" stroke-width="2" marker-end="${marker}"/>
+            ${e.label ? `<text x="${(x1 + x2) / 2}" y="${y1 - 8}" class="${textCls}" font-size="11" font-weight="600" text-anchor="middle">${escapeHtml(e.label)}</text>` : ''}
+          `;
+        }
+        const midX = (x1 + x2) / 2;
+        return `
+          <path d="M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}" fill="none" class="${strokeCls}" stroke-width="2" marker-end="${marker}"/>
+          ${e.label ? `<text x="${midX}" y="${Math.min(y1, y2) - 6}" class="${textCls}" font-size="11" font-weight="600" text-anchor="middle">${escapeHtml(e.label)}</text>` : ''}
+        `;
+      }).join('');
+
+      const nodesSvg = data.nodes.map(n => {
+        const p = pos.get(n.id);
+        const type = n.type || 'process';
+        const labelLines = wrapSvgText(n.label, type === 'decision' ? 18 : 20);
+        const hasSub = Boolean(n.sub);
+        const startY = p.y - ((labelLines.length - 1) * 14 + (hasSub ? 14 : 0)) / 2 + 4;
+        let shapeSvg = '';
+        let labelCls = 'fill-slate-900 dark:fill-slate-100';
+        let subCls = 'fill-slate-500 dark:fill-slate-400';
+
+        if (type === 'decision') {
+          shapeSvg = `<polygon points="${p.x},${p.y - p.h / 2} ${p.x + p.w / 2},${p.y} ${p.x},${p.y + p.h / 2} ${p.x - p.w / 2},${p.y}" class="fill-amber-500/12 stroke-amber-500/70" stroke-width="1.6"/>`;
+        } else if (type === 'error') {
+          shapeSvg = `<rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="10" class="fill-rose-500/15 stroke-rose-500" stroke-width="1.6"/>`;
+          labelCls = 'fill-rose-600 dark:fill-rose-400';
+          subCls = 'fill-rose-600/80 dark:fill-rose-300/80';
+        } else if (type === 'success') {
+          shapeSvg = `<rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="10" class="fill-emerald-500/15 stroke-emerald-500" stroke-width="1.6"/>`;
+          labelCls = 'fill-emerald-700 dark:fill-emerald-300';
+          subCls = 'fill-emerald-700/80 dark:fill-emerald-300/80';
+        } else if (type === 'start') {
+          shapeSvg = `<rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="10" class="fill-slate-100 dark:fill-slate-800 stroke-blue-500/60" stroke-width="1.6"/>`;
+        } else {
+          shapeSvg = `<rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="10" class="fill-slate-100 dark:fill-slate-800 stroke-slate-400 dark:stroke-slate-600" stroke-width="1.5"/>`;
+        }
+
+        const textHtml = labelLines.map((ln, i) =>
+          `<text x="${p.x}" y="${startY + i * 14}" class="${labelCls}" font-size="11.5" font-weight="600" text-anchor="middle">${escapeHtml(ln)}</text>`
+        ).join('');
+        const subHtml = hasSub
+          ? `<text x="${p.x}" y="${startY + labelLines.length * 14 + 2}" class="${subCls}" font-size="10" text-anchor="middle">${escapeHtml(n.sub)}</text>`
+          : '';
+        return shapeSvg + textHtml + subHtml;
+      }).join('');
+
+      wrap.innerHTML = `
+        <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-auto" role="img" aria-label="${escapeHtml(data.title || 'Step 1')}">
+          <defs>
+            <marker id="s1ArrowGray" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,1 L7,4 L0,7 Z" class="fill-slate-400 dark:fill-slate-500"/>
+            </marker>
+            <marker id="s1ArrowRed" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,1 L7,4 L0,7 Z" class="fill-rose-500"/>
+            </marker>
+            <marker id="s1ArrowGreen" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,1 L7,4 L0,7 Z" class="fill-emerald-500"/>
+            </marker>
+          </defs>
+          ${edgesSvg}
+          ${nodesSvg}
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // STEP 1b: TABLE / PAGE STRUCTURE CHANGES (3–5 CARDS PER ROW)
+    // =========================================================================
+    function loadSchemaData() {
+      try {
+        const raw = localStorage.getItem('al_review_schema_data');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (validateSchemaData(parsed).ok) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_SCHEMA_DATA));
+    }
+
+    function saveSchemaData(data) {
+      try { localStorage.setItem('al_review_schema_data', JSON.stringify(data)); } catch (e) {}
+    }
+
+    function validateSchemaData(obj) {
+      if (!obj || typeof obj !== 'object') return { ok: false, error: 'Value must be a JSON object.' };
+      if (!Array.isArray(obj.items) || obj.items.length === 0) return { ok: false, error: 'Missing or empty "items" array.' };
+      for (const item of obj.items) {
+        if (!item || !item.title) return { ok: false, error: 'Each entry in "items" must include "title".' };
+      }
+      return { ok: true };
+    }
+
+    function schemaCardTheme(color) {
+      const map = {
+        violet: { card: 'border-violet-500/35 bg-violet-500/5', badge: 'bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30' },
+        sky: { card: 'border-sky-500/40 bg-sky-500/5', badge: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30' },
+        emerald: { card: 'border-emerald-500/40 bg-emerald-500/5', badge: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30' },
+        amber: { card: 'border-amber-500/40 bg-amber-500/5', badge: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30' },
+        rose: { card: 'border-rose-500/40 bg-rose-500/5', badge: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30' }
+      };
+      return map[color] || map.sky;
+    }
+
+    function renderSchemaCards() {
+      const data = state.schemaData;
+      const grid = document.getElementById('schemaGrid');
+      const colsMap = {
+        3: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+        4: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4',
+        5: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+      };
+      grid.className = `grid gap-3 items-stretch ${colsMap[state.schemaCols] || colsMap[3]}`;
+
+      const paletteOrder = ['violet', 'sky', 'emerald', 'amber', 'rose'];
+      grid.innerHTML = data.items.map((item, idx) => {
+        const theme = schemaCardTheme(item.color || paletteOrder[idx % paletteOrder.length]);
+        const tableHtml = item.table ? `
+          <div class="schema-table-block rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
+            <div class="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-semibold flex items-center justify-between gap-1">
+              <span class="truncate" title="${escapeHtml(item.table.title)}">${escapeHtml(item.table.title)}</span>
+              ${item.table.badge ? `<span class="text-emerald-600 dark:text-emerald-400 shrink-0">${escapeHtml(item.table.badge)}</span>` : ''}
+            </div>
+            <div class="p-2 space-y-1 text-[10.5px] font-mono">
+              ${(item.table.fields || []).map(f => `
+                <div class="flex items-center justify-between gap-1.5 ${f.isNew ? 'rounded px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold' : 'text-slate-500 dark:text-slate-400'}">
+                  <span class="truncate">${f.isNew ? '+ ' : ''}${escapeHtml(f.name)}</span>
+                  <span class="shrink-0 text-[9.5px]">${escapeHtml(f.meta || '')}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        const pageHtml = item.page ? `
+          <div class="schema-page-block rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
+            <div class="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-semibold flex items-center justify-between gap-1">
+              <span class="truncate" title="${escapeHtml(item.page.title)}">${escapeHtml(item.page.title)}</span>
+              ${item.page.badge ? `<span class="${item.page.badge.toLowerCase().includes('read') ? 'text-amber-600 dark:text-amber-400' : 'text-sky-600 dark:text-sky-400'} shrink-0">${escapeHtml(item.page.badge)}</span>` : ''}
+            </div>
+            <div class="p-2 text-[10.5px] text-slate-600 dark:text-slate-300 space-y-0.5">
+              ${item.page.group ? `<div class="truncate">Group: <span class="font-mono font-semibold">${escapeHtml(item.page.group)}</span></div>` : ''}
+              ${(item.page.changes || []).map(c => `<div class="text-emerald-600 dark:text-emerald-400 font-mono text-[10px] break-words">${escapeHtml(c)}</div>`).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <div class="rounded-xl border ${theme.card} p-2.5 flex flex-col gap-2 min-w-0">
+            <div class="flex items-start justify-between gap-1.5">
+              <div class="min-w-0">
+                <div class="text-[11.5px] font-semibold text-slate-900 dark:text-slate-100 leading-tight truncate" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
+                ${item.subtitle ? `<div class="text-[9.5px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHtml(item.subtitle)}</div>` : ''}
+              </div>
+              ${item.role ? `<span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold border shrink-0 ${theme.badge}">${escapeHtml(item.role)}</span>` : ''}
+            </div>
+            ${tableHtml}
+            ${pageHtml}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('schemaFooterBar').innerHTML = `
+        <div class="font-mono text-[10.5px] text-slate-600 dark:text-slate-300 truncate">${escapeHtml(data.relations || `${data.items.length} Tables/Pages`)}</div>
+        ${data.checkNote ? `<span class="text-emerald-600 dark:text-emerald-400 font-medium shrink-0">✓ ${escapeHtml(data.checkNote)}</span>` : ''}
+      `;
+    }
+
+    function renderSchemaView() {
+      document.querySelectorAll('.scol').forEach(btn => {
+        const active = Number(btn.getAttribute('data-schema-cols')) === state.schemaCols;
+        btn.className = `scol px-2 py-0.5 rounded transition-colors ${
+          active
+            ? 'bg-white dark:bg-slate-800 text-violet-600 dark:text-violet-400 shadow-sm font-bold'
+            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+        }`;
+      });
+      document.querySelectorAll('.sview').forEach(btn => {
+        const active = btn.getAttribute('data-schema-view') === state.schemaView;
+        btn.className = `sview px-2.5 py-1 rounded-md transition-colors ${
+          active
+            ? 'bg-white dark:bg-slate-800 text-violet-600 dark:text-violet-400 shadow-sm font-semibold'
+            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+        }`;
+      });
+      renderSchemaCards();
+      const showTable = state.schemaView === 'both' || state.schemaView === 'table';
+      const showPage = state.schemaView === 'both' || state.schemaView === 'page';
+      document.querySelectorAll('.schema-table-block').forEach(el => el.classList.toggle('hidden', !showTable));
+      document.querySelectorAll('.schema-page-block').forEach(el => el.classList.toggle('hidden', !showPage));
+    }
+
+    // =========================================================================
+    // STEP 2: SEQUENCE DIAGRAMS
+    // =========================================================================
+    function renderFlowTabs() {
+      const tabsEl = document.getElementById('flowTabs');
+      tabsEl.innerHTML = FLOWS.map(flow => {
+        const active = flow.id === state.activeFlowId;
+        return `
+          <button type="button" data-flow="${flow.id}"
+            class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+              active
+                ? 'bg-white dark:bg-slate-800 text-sky-600 dark:text-sky-400 shadow-sm border border-slate-200 dark:border-slate-700'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+            }">
+            ${flow.tabLabel}
+          </button>
+        `;
+      }).join('');
+
+      tabsEl.querySelectorAll('[data-flow]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeFlowId = btn.getAttribute('data-flow');
+          renderFlowTabs();
+          renderSequence();
+        });
+      });
+    }
+
+    function renderSequence() {
+      const flow = FLOWS.find(f => f.id === state.activeFlowId);
+      if (!flow) return;
+
+      document.getElementById('flowMeta').innerHTML = `
+        <span class="text-slate-600 dark:text-slate-300">${escapeHtml(flow.description || '')}</span>
+        <span class="font-mono text-[11px] text-slate-500 dark:text-slate-400">${flow.participants.length} objects · ${flow.messages.length} steps</span>
+      `;
+
+      const cols = flow.participants.length;
+      const colPct = 100 / cols;
+
+      const headersHtml = `
+        <div class="grid gap-3 relative z-10" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr))">
+          ${flow.participants.map(p => `
+            <div class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/90 px-3 py-2.5 text-center shadow-sm">
+              <div class="text-xs font-semibold truncate">${escapeHtml(p.name)}</div>
+              <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHtml(p.sub || '')}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      const lifelinesHtml = flow.participants.map((_, idx) => {
+        const left = colPct * idx + colPct / 2;
+        return `<div class="absolute top-0 bottom-0 border-l-2 border-dashed border-slate-300/80 dark:border-slate-700/80 pointer-events-none" style="left: ${left}%"></div>`;
+      }).join('');
+
+      const rowsHtml = flow.messages.map(msg => {
+        const fn = FUNCTIONS[msg.fnId];
+        const styles = kindStyles(msg.kind);
+        const isActive = state.selectedFnId === msg.fnId;
+        const isSelf = msg.from === msg.to;
+        const minCol = Math.min(msg.from, msg.to);
+        const maxCol = Math.max(msg.from, msg.to);
+        const goingRight = msg.to >= msg.from;
+        const startPct = colPct * minCol + colPct / 2;
+        const endPct = colPct * maxCol + colPct / 2;
+        const widthPct = Math.max(endPct - startPct, colPct * 0.62);
+        const boxLeftPct = isSelf
+          ? Math.min(Math.max(colPct * msg.from + colPct / 2 - widthPct / 2, 2), 98 - widthPct)
+          : startPct;
+        const hasVar = fn && fn.inputs.some(i => i.isVar);
+
+        return `
+          <div class="relative h-24 flex items-center">
+            ${!isSelf ? `
+              <div class="absolute top-1/2 -translate-y-1/2 h-0.5 bg-slate-400 dark:bg-slate-600 pointer-events-none"
+                style="left: ${startPct}%; width: ${endPct - startPct}%;">
+                <div class="absolute top-1/2 -translate-y-1/2 ${goingRight ? 'right-0' : 'left-0'} w-2.5 h-2.5 border-t-2 border-r-2 border-slate-500 dark:border-slate-400 ${goingRight ? 'rotate-45' : '-rotate-[135deg]'}"></div>
+              </div>
+            ` : `
+              <div class="absolute top-1/2 -translate-y-1/2 w-6 h-12 rounded-r-lg border-y-2 border-r-2 border-slate-400/70 dark:border-slate-600/80 pointer-events-none"
+                style="left: ${colPct * msg.from + colPct / 2 + 12}%"></div>
+            `}
+
+            <div class="seq-msg absolute z-10 rounded-lg border px-3 py-2 bg-white dark:bg-slate-900 shadow-sm ${styles.card} ${isActive ? 'active' : ''}"
+              data-fn="${msg.fnId}"
+              style="left: calc(${boxLeftPct}% + 10px); width: calc(${widthPct}% - 20px); min-width: 190px; max-width: 340px;">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2 h-2 rounded-full ${styles.bar} shrink-0"></span>
+                  <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Step ${escapeHtml(msg.step || '')}</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${hasVar ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/30">var</span>' : ''}
+                  <span class="text-[10px] text-slate-400">↗</span>
+                </div>
+              </div>
+              <div class="text-xs font-mono font-semibold truncate text-slate-900 dark:text-slate-100">${escapeHtml(msg.label)}</div>
+              <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(msg.note || '')}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const container = document.getElementById('sequenceContainer');
+      container.innerHTML = `
+        ${headersHtml}
+        <div class="relative pt-4 pb-3">
+          ${lifelinesHtml}
+          <div class="relative z-10 space-y-1">${rowsHtml}</div>
+        </div>
+      `;
+
+      container.querySelectorAll('.seq-msg').forEach(el => {
+        const fnId = el.getAttribute('data-fn');
+        el.addEventListener('mouseenter', e => showTooltip(e, fnId));
+        el.addEventListener('mousemove', e => moveTooltip(e));
+        el.addEventListener('mouseleave', hideTooltip);
+        el.addEventListener('click', () => {
+          hideTooltip();
+          openInspector(fnId, true);
+        });
+      });
+    }
+
+    // =========================================================================
+    // FLOATING HOVER TOOLTIP (STEP 4)
+    // =========================================================================
+    const tooltipEl = document.getElementById('ioTooltip');
+
+    function showTooltip(e, fnId) {
+      const fn = FUNCTIONS[fnId];
+      if (!fn) return;
+      const inputsHtml = fn.inputs.map(i => `
+        <div class="flex items-start justify-between gap-2">
+          <span class="font-mono text-[11px] ${i.isVar ? 'text-amber-600 dark:text-amber-300 font-semibold' : 'text-slate-700 dark:text-slate-200'}">
+            ${i.isVar ? 'var ' : ''}${escapeHtml(i.name)}
+          </span>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 text-right">${escapeHtml(i.type)}</span>
+        </div>
+      `).join('');
+      const outputsHtml = fn.outputs.map(o => `
+        <div class="flex items-start justify-between gap-2">
+          <span class="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">${escapeHtml(o.name)}</span>
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 text-right">${escapeHtml(o.type)}</span>
+        </div>
+      `).join('');
+
+      tooltipEl.innerHTML = `
+        <div class="flex items-center justify-between gap-3 mb-2 pb-1.5 border-b border-slate-200 dark:border-slate-700">
+          <span class="font-mono font-semibold text-xs text-slate-900 dark:text-slate-100 truncate">${escapeHtml(fn.name)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">STEP 4 · I/O</span>
+        </div>
+        <div class="space-y-2">
+          <div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Input</div>
+            <div class="space-y-1">${inputsHtml}</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Output</div>
+            <div class="space-y-1">${outputsHtml}</div>
+          </div>
+          <div class="pt-1.5 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-500 dark:text-slate-400">
+            Side-effect: <span class="text-slate-700 dark:text-slate-300">${escapeHtml((fn.sideEffects || []).join(' · '))}</span>
+          </div>
+        </div>
+        ${fn.kind !== 'std' ? '<div class="mt-2 text-[10px] text-sky-600 dark:text-sky-400 font-medium">Click to open I/O &amp; Recursive Code Flow →</div>' : '<div class="mt-2 text-[10px] text-cyan-600 dark:text-cyan-400 font-medium">AL Built-in (hover only)</div>'}
+      `;
+      moveTooltip(e);
+      tooltipEl.classList.add('visible');
+    }
+
+    function moveTooltip(e) {
+      const pad = 16;
+      const rect = tooltipEl.getBoundingClientRect();
+      let left = e.clientX + pad;
+      let top = e.clientY + pad;
+      if (left + (rect.width || 320) > window.innerWidth - 12) left = e.clientX - (rect.width || 320) - pad;
+      if (top + (rect.height || 180) > window.innerHeight - 12) top = e.clientY - (rect.height || 180) - pad;
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function hideTooltip() {
+      tooltipEl.classList.remove('visible');
+    }
+
+    // =========================================================================
+    // INSPECTOR DRAWER: STEP 4 (TOP) + RECURSIVE STEP 5 (BELOW)
+    // =========================================================================
+    function openInspector(fnId, resetStack = false) {
+      if (!FUNCTIONS[fnId]) return;
+      if (resetStack) {
+        state.fnStack = [fnId];
+      } else {
+        const existingIdx = state.fnStack.indexOf(fnId);
+        if (existingIdx >= 0) state.fnStack = state.fnStack.slice(0, existingIdx + 1);
+        else state.fnStack.push(fnId);
+      }
+      state.selectedFnId = fnId;
+      renderSequence();
+      renderDrawer();
+
+      document.getElementById('inspectorDrawer').classList.remove('translate-x-full', 'opacity-0', 'pointer-events-none');
+      document.getElementById('drawerBackdrop').classList.remove('opacity-0', 'pointer-events-none');
+      document.getElementById('drawerBody').scrollTop = 0;
+    }
+
+    function closeInspector() {
+      hideTooltip();
+      state.selectedFnId = null;
+      state.fnStack = [];
+      renderSequence();
+      document.getElementById('inspectorDrawer').classList.add('translate-x-full', 'opacity-0', 'pointer-events-none');
+      document.getElementById('drawerBackdrop').classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    function renderIOTab(fn) {
+      return `
+        <div class="space-y-4">
+          <div>
+            <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Input Parameters</h4>
+            <div class="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-100 dark:bg-slate-900 text-left text-[11px] text-slate-500 dark:text-slate-400">
+                  <tr>
+                    <th class="px-3 py-2 font-medium">Parameter</th>
+                    <th class="px-3 py-2 font-medium">Type</th>
+                    <th class="px-3 py-2 font-medium">Notes</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                  ${(fn.inputs || []).map(i => `
+                    <tr>
+                      <td class="px-3 py-2 font-mono font-semibold whitespace-nowrap ${i.isVar ? 'text-amber-600 dark:text-amber-400' : ''}">
+                        ${i.isVar ? '<span class="mr-1 px-1 py-0.5 rounded text-[9px] bg-amber-500/20 border border-amber-500/30">var</span>' : ''}${escapeHtml(i.name)}
+                      </td>
+                      <td class="px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(i.type)}</td>
+                      <td class="px-3 py-2 text-slate-500 dark:text-slate-400">${escapeHtml(i.note || '')}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Output / Return</h4>
+            <div class="space-y-2">
+              ${(fn.outputs || []).map(o => `
+                <div class="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono font-semibold text-emerald-700 dark:text-emerald-300">${escapeHtml(o.name)}</span>
+                    <span class="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">${escapeHtml(o.type)}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">${escapeHtml(o.note || '')}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Side-Effects &amp; Data Safety</h4>
+            <ul class="space-y-1.5 text-xs">
+              ${(fn.sideEffects || []).map(s => `
+                <li class="flex items-start gap-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2">
+                  <span class="text-sky-500 font-bold">•</span>
+                  <span class="text-slate-700 dark:text-slate-200">${escapeHtml(s)}</span>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCfgNodes(nodes, compact = false) {
+      return (nodes || []).map((node, idx) => {
+        const isLast = idx === nodes.length - 1;
+        const connector = !isLast ? `
+          <div class="w-0.5 ${compact ? 'h-3.5' : 'h-5'} bg-slate-400/70 dark:bg-slate-600 relative mx-auto">
+            <div class="w-2 h-2 border-b-2 border-r-2 border-slate-400 dark:border-slate-500 rotate-45 absolute -bottom-0.5 -left-[3px]"></div>
+          </div>
+        ` : '';
+
+        if (node.type === 'start') {
+          return `
+            <div class="flex flex-col items-center">
+              <div title="${escapeHtml(node.text || 'Start')}" class="${compact ? 'w-4 h-4' : 'w-5 h-5'} rounded-full bg-slate-900 dark:bg-slate-100 ring-4 ring-slate-200 dark:ring-slate-800 shadow-sm"></div>
+              ${connector}
+            </div>
+          `;
+        }
+
+        if (node.type === 'end') {
+          return `
+            <div class="flex flex-col items-center">
+              <div title="${escapeHtml(node.text || 'End')}" class="${compact ? 'w-5 h-5' : 'w-6 h-6'} rounded-full border-2 border-emerald-600 dark:border-emerald-400 flex items-center justify-center bg-white dark:bg-slate-950 shadow-sm">
+                <div class="${compact ? 'w-2.5 h-2.5' : 'w-3 h-3'} rounded-full bg-emerald-500"></div>
+              </div>
+              <div class="text-[9px] font-medium text-slate-500 dark:text-slate-400 mt-1 text-center">${escapeHtml(node.text || 'End')}</div>
+              ${connector}
+            </div>
+          `;
+        }
+
+        if (node.type === 'decision') {
+          const dChild = node.fnId ? FUNCTIONS[node.fnId] : null;
+          const dIsStd = dChild && dChild.kind === 'std';
+          const dClickable = dChild && !dIsStd;
+          const mainText = (dChild && dChild.purpose) ? `${dChild.purpose}?` : node.text;
+          const lines = wrapSvgText(mainText, compact ? 20 : 24);
+          const hasSub = Boolean(dChild);
+          const totalBlockH = lines.length * 14 + (hasSub ? 15 : 0);
+          const startY = 66 - totalBlockH / 2 + 10;
+
+          const tspanHtml = lines.map((ln, li) =>
+            `<text x="200" y="${startY + li * 14}" text-anchor="middle" class="fill-amber-950 dark:fill-amber-100" font-size="${compact ? '12.5' : '11.5'}" font-weight="600">${escapeHtml(ln)}</text>`
+          ).join('');
+          const subY = startY + lines.length * 14 + 3;
+          const subLabel = dChild
+            ? `<text x="200" y="${subY}" text-anchor="middle" class="fill-slate-500 dark:fill-slate-400 font-mono" font-size="9.5">${escapeHtml(dChild.name)}${dClickable ? ' ↘' : ''}</text>`
+            : '';
+
+          const hasSplit = Array.isArray(node.noBranch) || Array.isArray(node.yesBranch);
+          const splitHtml = hasSplit ? `
+            <div class="w-0.5 h-3.5 bg-slate-400/70 dark:bg-slate-600 mx-auto"></div>
+            <div class="w-full relative pt-0">
+              <div class="grid grid-cols-2 w-full">
+                <div class="flex flex-col items-center px-1.5 relative">
+                  <div class="w-1/2 h-0.5 bg-rose-400/80 dark:bg-rose-500/70 self-end"></div>
+                  <div class="w-0.5 h-4 bg-rose-400/80 dark:bg-rose-500/70 relative">
+                    <div class="w-1.5 h-1.5 border-b-2 border-r-2 border-rose-500 rotate-45 absolute -bottom-0.5 -left-[2.5px]"></div>
+                  </div>
+                  <span class="px-2 py-0.5 mb-2 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-[9.5px] font-bold">No</span>
+                  <div class="w-full flex flex-col items-center">${renderCfgNodes(node.noBranch || [], true)}</div>
+                </div>
+                <div class="flex flex-col items-center px-1.5 relative">
+                  <div class="w-1/2 h-0.5 bg-emerald-500/80 self-start"></div>
+                  <div class="w-0.5 h-4 bg-emerald-500/80 relative">
+                    <div class="w-1.5 h-1.5 border-b-2 border-r-2 border-emerald-500 rotate-45 absolute -bottom-0.5 -left-[2.5px]"></div>
+                  </div>
+                  <span class="px-2 py-0.5 mb-2 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-[9.5px] font-bold">Yes</span>
+                  <div class="w-full flex flex-col items-center">${renderCfgNodes(node.yesBranch || [], true)}</div>
+                </div>
+              </div>
+            </div>
+          ` : connector;
+
+          return `
+            <div class="flex flex-col items-center w-full">
+              <div class="w-full ${compact ? 'max-w-[260px]' : 'max-w-[360px]'} flex flex-col items-center">
+                <svg viewBox="0 0 400 132" ${dChild ? `data-hover-fn="${node.fnId}"` : ''} ${dClickable ? `data-jump-fn="${node.fnId}" title="Click to inspect ${escapeHtml(dChild.name)}"` : ''}
+                  class="w-full h-auto overflow-visible ${dClickable ? 'cursor-pointer hover:opacity-90 transition-opacity' : dIsStd ? 'cursor-help' : ''}" role="img" aria-label="${escapeHtml(mainText)}">
+                  <polygon points="200,6 386,66 200,126 14,66"
+                    class="fill-amber-500/12 ${dIsStd ? 'stroke-cyan-500 dark:stroke-cyan-400' : 'stroke-amber-500 dark:stroke-amber-400'}" stroke-width="2" ${dIsStd ? 'stroke-dasharray="6,4"' : ''}/>
+                  ${tspanHtml}
+                  ${subLabel}
+                </svg>
+              </div>
+              ${splitHtml}
+            </div>
+          `;
+        }
+
+        let boxClass = 'rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100';
+        let label = 'PROCESS';
+        if (node.type === 'error') {
+          boxClass = 'rounded-lg border border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300';
+          label = 'ERROR / BLOCK';
+        } else if (node.type === 'exit') {
+          boxClass = 'rounded-full border border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+          label = 'EXIT';
+        }
+
+        const childFn = node.fnId ? FUNCTIONS[node.fnId] : null;
+        const isStd = childFn && childFn.kind === 'std';
+        const isClickable = childFn && !isStd;
+        const childStyle = childFn ? kindStyles(childFn.kind) : null;
+        const padClass = compact ? 'px-2.5 py-1.5 text-[10.5px]' : 'px-4 py-2.5 text-xs';
+        const widthClass = compact ? 'w-full' : 'w-full max-w-sm';
+
+        return `
+          <div class="flex flex-col items-center w-full">
+            ${isClickable ? `
+              <button type="button" data-jump-fn="${node.fnId}" data-hover-fn="${node.fnId}"
+                class="cg-node ${widthClass} ${padClass} text-left ${boxClass} hover:border-sky-400">
+                <div class="flex items-center justify-between gap-1.5 mb-0.5">
+                  <span class="text-[8.5px] font-bold uppercase tracking-widest opacity-70">${label}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[8.5px] font-bold ${childStyle.badge}">${escapeHtml(childFn.badge)} ↘</span>
+                </div>
+                <div class="font-semibold leading-snug text-slate-900 dark:text-slate-100">${escapeHtml(childFn.purpose || node.text)}</div>
+                <div class="text-[9.5px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHtml(childFn.name)}</div>
+              </button>
+            ` : isStd ? `
+              <div data-hover-fn="${node.fnId}"
+                class="${widthClass} ${padClass} text-left ${boxClass} border-dashed cursor-help">
+                <div class="flex items-center justify-between gap-1.5 mb-0.5">
+                  <span class="text-[8.5px] font-bold uppercase tracking-widest opacity-70">${label}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[8.5px] font-bold ${childStyle.badge}">${escapeHtml(childFn.badge)}</span>
+                </div>
+                <div class="font-semibold leading-snug text-slate-900 dark:text-slate-100">${escapeHtml(childFn.purpose || node.text)}</div>
+                <div class="text-[9.5px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeHtml(childFn.name)}</div>
+              </div>
+            ` : `
+              <div class="${widthClass} ${padClass} text-center ${boxClass}">
+                <div class="text-[8.5px] font-bold uppercase tracking-widest opacity-70 mb-0.5">${label}</div>
+                <div class="font-mono font-medium leading-snug">${escapeHtml(node.text)}</div>
+              </div>
+            `}
+            ${connector}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCodeFlowTab(fn) {
+      return `
+        <div class="space-y-5">
+          <div>
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 overflow-x-auto">
+              <div class="min-w-[300px]">
+                ${renderCfgNodes(fn.cfg, false)}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">AL Code Snippet</h4>
+              <button id="copyAlBtn" type="button" class="text-[11px] px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                Copy AL
+              </button>
+            </div>
+            <pre class="rounded-xl bg-slate-900 text-slate-100 p-4 text-[11px] font-mono overflow-x-auto leading-relaxed border border-slate-800"><code>${escapeHtml(fn.alCode || '')}</code></pre>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDrawer() {
+      const fn = FUNCTIONS[state.selectedFnId];
+      if (!fn) return;
+      const styles = kindStyles(fn.kind);
+
+      const badgeEl = document.getElementById('drawerBadge');
+      badgeEl.className = `px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${styles.badge}`;
+      badgeEl.textContent = fn.badge;
+      document.getElementById('drawerObject').textContent = fn.object;
+      document.getElementById('drawerTitle').textContent = fn.name;
+
+      const bc = document.getElementById('drawerBreadcrumb');
+      const backBtn = state.fnStack.length > 1
+        ? `<button type="button" id="drawerBackBtn" class="inline-flex items-center gap-1 px-2 py-0.5 mr-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium">← Back</button>`
+        : `<span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Call path:</span>`;
+      const crumbs = state.fnStack.map((id, i) => {
+        const item = FUNCTIONS[id];
+        const isCurrent = i === state.fnStack.length - 1;
+        return `
+          ${i > 0 ? '<span class="text-slate-400">/</span>' : ''}
+          <button type="button" data-crumb="${id}"
+            class="font-mono px-1.5 py-0.5 rounded transition-colors ${
+              isCurrent
+                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400 font-semibold'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+            }">
+            ${escapeHtml(item ? item.name : id)}
+          </button>
+        `;
+      }).join('');
+      bc.innerHTML = backBtn + crumbs;
+
+      const backEl = document.getElementById('drawerBackBtn');
+      if (backEl) {
+        backEl.addEventListener('click', () => {
+          if (state.fnStack.length > 1) {
+            state.fnStack.pop();
+            openInspector(state.fnStack[state.fnStack.length - 1], false);
+          }
+        });
+      }
+      bc.querySelectorAll('[data-crumb]').forEach(btn => {
+        btn.addEventListener('click', () => openInspector(btn.getAttribute('data-crumb'), false));
+      });
+
+      const body = document.getElementById('drawerBody');
+      body.innerHTML = `
+        <div class="rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 text-xs text-slate-600 dark:text-slate-300">
+          ${escapeHtml(fn.summary || '')}
+        </div>
+
+        <section class="space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 inline-flex items-center justify-center text-[11px] font-bold border border-amber-500/30">4</span>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">Input / Output Contract</h4>
+          </div>
+          ${renderIOTab(fn)}
+        </section>
+
+        <section class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center text-[11px] font-bold border border-rose-500/30">5</span>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">Code Flow (TD · click custom child functions to drill down)</h4>
+          </div>
+          ${renderCodeFlowTab(fn)}
+        </section>
+      `;
+
+      body.querySelectorAll('[data-hover-fn]').forEach(el => {
+        const hFnId = el.getAttribute('data-hover-fn');
+        el.addEventListener('mouseenter', e => showTooltip(e, hFnId));
+        el.addEventListener('mousemove', e => moveTooltip(e));
+        el.addEventListener('mouseleave', hideTooltip);
+      });
+      body.querySelectorAll('[data-jump-fn]').forEach(el => {
+        el.addEventListener('click', () => {
+          hideTooltip();
+          openInspector(el.getAttribute('data-jump-fn'), false);
+        });
+      });
+
+      const copyBtn = document.getElementById('copyAlBtn');
+      if (copyBtn) copyBtn.addEventListener('click', () => copyText(fn.alCode || ''));
+    }
+
+    // =========================================================================
+    // UNIFIED IMPORT JSON (1 FUNCTION, SPLIT BY TOP-LEVEL KEYS)
+    // =========================================================================
+    function validateFlowsData(obj) {
+      if (!obj || typeof obj !== 'object') return { ok: false, error: 'Value must be a JSON object.' };
+      if (!Array.isArray(obj.flows) || obj.flows.length === 0) return { ok: false, error: 'Missing or empty "flows" array.' };
+      if (!obj.functions || typeof obj.functions !== 'object' || Array.isArray(obj.functions)) {
+        return { ok: false, error: 'Missing "functions" object.' };
+      }
+      for (const f of obj.flows) {
+        if (!f || !f.id || !f.tabLabel) return { ok: false, error: 'Each flow requires "id" and "tabLabel".' };
+        if (!Array.isArray(f.participants) || f.participants.length === 0) return { ok: false, error: `Flow "${f.id}" is missing "participants".` };
+        if (!Array.isArray(f.messages)) return { ok: false, error: `Flow "${f.id}" is missing "messages".` };
+        for (const m of f.messages) {
+          if (!m || !m.fnId || !obj.functions[m.fnId]) {
+            return { ok: false, error: `Flow "${f.id}" references missing fnId "${m?.fnId}" in "functions".` };
+          }
+          if (typeof m.from !== 'number' || typeof m.to !== 'number' ||
+              m.from < 0 || m.from >= f.participants.length ||
+              m.to < 0 || m.to >= f.participants.length) {
+            return { ok: false, error: `Message "${m.label || m.id}" has out-of-range from/to index.` };
+          }
+        }
+      }
+      return { ok: true };
+    }
+
+    function loadFlowsData() {
+      try {
+        const raw = localStorage.getItem('al_review_flows_data');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (validateFlowsData(parsed).ok) return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function saveFlowsData(data) {
+      try { localStorage.setItem('al_review_flows_data', JSON.stringify(data)); } catch (e) {}
+    }
+
+    function applyFlowsBundle(data) {
+      FLOWS = data.flows;
+      FUNCTIONS = data.functions;
+      state.activeFlowId = FLOWS[0].id;
+      closeInspector();
+      renderFlowTabs();
+      renderSequence();
+    }
+
+    function getCurrentBundle() {
+      return {
+        task: state.taskMeta,
+        step1_business: state.step1Data,
+        step1b_schema: state.schemaData,
+        step2_4_5_flows: { flows: FLOWS, functions: FUNCTIONS }
+      };
+    }
+
+    function getDefaultBundle() {
+      return {
+        task: DEFAULT_TASK_META,
+        step1_business: DEFAULT_STEP1_DATA,
+        step1b_schema: DEFAULT_SCHEMA_DATA,
+        step2_4_5_flows: DEFAULT_FLOWS_DATA
+      };
+    }
+
+    function importReviewBundle(bundle) {
+      if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
+        return { ok: false, error: 'Payload must be a JSON object.' };
+      }
+      const knownKeys = ['task', 'step1_business', 'step1b_schema', 'step2_4_5_flows'];
+      const presentKeys = knownKeys.filter(k => Object.prototype.hasOwnProperty.call(bundle, k));
+      if (presentKeys.length === 0) {
+        return { ok: false, error: 'No recognized keys found. Supported: "task", "step1_business", "step1b_schema", "step2_4_5_flows".' };
+      }
+      if ('step1_business' in bundle) {
+        const c1 = validateStep1Data(bundle.step1_business);
+        if (!c1.ok) return { ok: false, error: `[step1_business] ${c1.error}` };
+      }
+      if ('step1b_schema' in bundle) {
+        const c1b = validateSchemaData(bundle.step1b_schema);
+        if (!c1b.ok) return { ok: false, error: `[step1b_schema] ${c1b.error}` };
+      }
+      if ('step2_4_5_flows' in bundle) {
+        const cf = validateFlowsData(bundle.step2_4_5_flows);
+        if (!cf.ok) return { ok: false, error: `[step2_4_5_flows] ${cf.error}` };
+      }
+
+      if ('task' in bundle && bundle.task && typeof bundle.task === 'object') {
+        state.taskMeta = { ...state.taskMeta, ...bundle.task };
+        saveTaskMeta(state.taskMeta);
+        renderTaskMeta(state.taskMeta);
+      }
+      if ('step1_business' in bundle) {
+        state.step1Data = bundle.step1_business;
+        saveStep1Data(state.step1Data);
+        renderStep1Diagram(state.step1Data);
+      }
+      if ('step1b_schema' in bundle) {
+        state.schemaData = bundle.step1b_schema;
+        if (state.schemaData.items.length >= 5) state.schemaCols = 5;
+        else if (state.schemaData.items.length === 4) state.schemaCols = 4;
+        else state.schemaCols = 3;
+        saveSchemaData(state.schemaData);
+        renderSchemaView();
+      }
+      if ('step2_4_5_flows' in bundle) {
+        saveFlowsData(bundle.step2_4_5_flows);
+        applyFlowsBundle(bundle.step2_4_5_flows);
+      }
+      return { ok: true, updatedKeys: presentKeys };
+    }
+
+    function buildJsonGuideMarkdown() {
+      const sampleJson = JSON.stringify(getDefaultBundle(), null, 2);
+      return [
+        '# JSON Format Guide for AL Task Review Studio',
+        '',
+        'The JSON bundle uses **4 top-level keys** (import all 4 keys or only 1–2 keys for partial updates; omitted keys remain unchanged):',
+        '',
+        '- `task`: Banner metadata (`badge`, `meta`, `title`).',
+        '- `step1_business`: Business flow diagram (`nodes[]`, `edges[]`).',
+        '- `step1b_schema`: TableExtension / PageExtension structure grid (3–5 cards/row; omit if no schema/UI changes).',
+        '- `step2_4_5_flows`: Combined `flows[]` (Sequence) and `functions{}` (Input/Output + recursive Control Flow Graph).',
+        '',
+        '## Key Rules',
+        '- `step1_business.nodes[].type`: `start` | `process` | `decision` | `error` | `success`.',
+        '- `step1_business.edges[].style`: `default` | `success` | `error`; set `route: "top"` for bypass jumps.',
+        '- `step1b_schema.items[].color`: `violet` | `sky` | `emerald` | `amber` | `rose`.',
+        '- `step2_4_5_flows.flows[].messages[].from` / `to`: **0-based** indexes into `participants`.',
+        '- Every `fnId` in `messages[]` and `cfg[]` must exist as a key in `functions{}`.',
+        '- Mark AL built-in methods (`TestField`, `Get`, `SetLoadFields`, `Insert`, etc.) with `kind: "std"` (shown with cyan dashed border and hover I/O, not clickable).',
+        '- Mark all `var` parameters with `isVar: true`.',
+        '- Write natural English questions inside `decision` nodes (omit `= true?`) and split explicitly into `noBranch` / `yesBranch`.',
+        '',
+        '## Sample Prompt (Staged Git Changes)',
+        '```text',
+        'Read `git diff --cached --name-status` and `git diff --cached -- \'*.al\'`.',
+        'Generate a valid `al_task_review.json` matching the 4-key schema below.',
+        'Do not invent objects/events/fields not present in the repo.',
+        '```',
+        '',
+        '## Complete Valid JSON Example',
+        '```json',
+        sampleJson,
+        '```'
+      ].join('\n');
+    }
+
+    // =========================================================================
+    // INIT & EVENT LISTENERS
+    // =========================================================================
+    state.taskMeta = loadTaskMeta();
+    state.step1Data = loadStep1Data();
+    state.schemaData = loadSchemaData();
+    const savedFlows = loadFlowsData();
+    if (savedFlows) {
+      FLOWS = savedFlows.flows;
+      FUNCTIONS = savedFlows.functions;
+      state.activeFlowId = FLOWS[0].id;
+    }
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    document.getElementById('toggleStep1').addEventListener('click', () => {
+      state.step1Collapsed = !state.step1Collapsed;
+      document.getElementById('step1Body').classList.toggle('hidden', state.step1Collapsed);
+      document.getElementById('toggleStep1').textContent = state.step1Collapsed ? 'Expand' : 'Collapse';
+    });
+
+    document.getElementById('toggleSchema').addEventListener('click', () => {
+      state.schemaCollapsed = !state.schemaCollapsed;
+      document.getElementById('schemaBody').classList.toggle('hidden', state.schemaCollapsed);
+      document.getElementById('toggleSchema').textContent = state.schemaCollapsed ? 'Expand' : 'Collapse';
+    });
+
+    document.querySelectorAll('.scol').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.schemaCols = Number(btn.getAttribute('data-schema-cols'));
+        renderSchemaView();
+      });
+    });
+
+    document.querySelectorAll('.sview').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.schemaView = btn.getAttribute('data-schema-view');
+        renderSchemaView();
+      });
+    });
+
+    document.getElementById('closeDrawer').addEventListener('click', closeInspector);
+    document.getElementById('drawerBackdrop').addEventListener('click', closeInspector);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && state.selectedFnId) closeInspector();
+    });
+
+    // Unified Modal handlers
+    const uBackdrop = document.getElementById('unifiedModalBackdrop');
+    const uTextarea = document.getElementById('unifiedJsonInput');
+    const uErrEl = document.getElementById('unifiedImportError');
+    const uKeysBar = document.getElementById('detectedKeysBar');
+
+    function updateDetectedKeysBar() {
+      const defs = [
+        { key: 'task', cls: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/30' },
+        { key: 'step1_business', cls: 'bg-blue-500/15 text-blue-600 dark:text-blue-300 border-blue-500/30' },
+        { key: 'step1b_schema', cls: 'bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30' },
+        { key: 'step2_4_5_flows', cls: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30' }
+      ];
+      let parsed = null;
+      try { parsed = JSON.parse(uTextarea.value); } catch (e) {}
+      uKeysBar.innerHTML = `<span class="text-slate-400 mr-1">Detected keys:</span>` + defs.map(d => {
+        const active = parsed && typeof parsed === 'object' && Object.prototype.hasOwnProperty.call(parsed, d.key);
+        return `<span class="px-2 py-0.5 rounded-full font-mono border ${active ? d.cls + ' font-semibold' : 'border-slate-200 dark:border-slate-800 text-slate-400 opacity-50'}">${active ? '✓ ' : ''}${d.key}</span>`;
+      }).join('');
+    }
+
+    function openUnifiedModal() {
+      uErrEl.classList.add('hidden');
+      uTextarea.value = JSON.stringify(getCurrentBundle(), null, 2);
+      updateDetectedKeysBar();
+      uBackdrop.classList.remove('hidden');
+      uBackdrop.classList.add('flex');
+    }
+
+    function closeUnifiedModal() {
+      uBackdrop.classList.add('hidden');
+      uBackdrop.classList.remove('flex');
+    }
+
+    document.getElementById('openUnifiedImport').addEventListener('click', openUnifiedModal);
+    document.getElementById('closeUnifiedModal').addEventListener('click', closeUnifiedModal);
+    document.getElementById('cancelUnifiedImport').addEventListener('click', closeUnifiedModal);
+    uBackdrop.addEventListener('click', e => { if (e.target === uBackdrop) closeUnifiedModal(); });
+    uTextarea.addEventListener('input', updateDetectedKeysBar);
+
+    document.getElementById('unifiedFileInput').addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        uTextarea.value = String(ev.target.result || '');
+        uErrEl.classList.add('hidden');
+        updateDetectedKeysBar();
+        showToast(`Loaded ${file.name}`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('copyUnifiedTemplate').addEventListener('click', () => {
+      copyText(JSON.stringify(getDefaultBundle(), null, 2));
+      showToast('Copied 4-key template JSON');
+    });
+
+    document.getElementById('downloadUnifiedTemplate').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(getDefaultBundle(), null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'al_task_review_template.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded al_task_review_template.json');
+    });
+
+    document.getElementById('downloadUnifiedJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(getCurrentBundle(), null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'al_task_review.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded al_task_review.json');
+    });
+
+    document.getElementById('copyJsonGuide').addEventListener('click', () => {
+      copyText(buildJsonGuideMarkdown());
+      showToast('Copied Markdown guide');
+    });
+
+    document.getElementById('downloadJsonGuide').addEventListener('click', () => {
+      const blob = new Blob([buildJsonGuideMarkdown()], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'al_review_json_guide.md';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded al_review_json_guide.md');
+    });
+
+    document.getElementById('resetUnifiedDefault').addEventListener('click', () => {
+      uTextarea.value = JSON.stringify(getDefaultBundle(), null, 2);
+      uErrEl.classList.add('hidden');
+      updateDetectedKeysBar();
+      showToast('Default loaded (click Apply to save)');
+    });
+
+    document.getElementById('applyUnifiedImport').addEventListener('click', () => {
+      let parsed;
+      try { parsed = JSON.parse(uTextarea.value); } catch (err) {
+        uErrEl.textContent = 'Invalid JSON syntax: ' + err.message;
+        uErrEl.classList.remove('hidden');
+        return;
+      }
+      const res = importReviewBundle(parsed);
+      if (!res.ok) {
+        uErrEl.textContent = res.error;
+        uErrEl.classList.remove('hidden');
+        return;
+      }
+      closeUnifiedModal();
+      showToast(`Updated: ${res.updatedKeys.join(', ')}`);
+    });
+
+    // Initial render
+    renderTaskMeta(state.taskMeta);
+    renderStep1Diagram(state.step1Data);
+    renderSchemaView();
+    renderChecklist();
+    renderFlowTabs();
+    renderSequence();
+  </script>
+</body>
+</html>

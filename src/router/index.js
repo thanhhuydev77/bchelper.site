@@ -17,6 +17,7 @@ const BCEnableDevMode = () => import('../pages/BCEnableDevMode.vue')
 const BCEnableIntegration = () => import('../pages/BCEnableIntegration.vue')
 const BCImportLicense = () => import('../pages/BCImportLicense.vue')
 const BCManageApp = () => import('../pages/BCManageApp.vue')
+const ALTaskReview = () => import('../pages/ALTaskReview.vue')
 
 const routes = [
   {
@@ -150,6 +151,15 @@ const routes = [
     meta: {
       title: 'Create Docker Business Central - Container Generator',
       description: 'Configure Docker PowerShell scripts to run local Business Central developer environments using BC Container Helper.'
+    }
+  },
+  {
+    path: '/ALTaskReview',
+    name: 'ALTaskReview',
+    component: ALTaskReview,
+    meta: {
+      title: 'AL Task Review Studio - Business Central Code Review',
+      description: 'Review an AL change step by step: business flow, table/page changes, sequence diagrams, input/output contracts and code flow.'
     }
   },
 ]
