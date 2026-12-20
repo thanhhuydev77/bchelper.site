@@ -1,0 +1,391 @@
+/**
+ * Pure builders that turn AL Review JSON data into Mermaid diagram definitions.
+ *
+ * Each builder returns `{ code, ...meta }` so components can bind interactive
+ * hover tooltips (`useFnTooltip`) and click navigation (`InspectorDrawer`) onto
+ * the SVG rendered by Mermaid without using `securityLevel: 'loose'`.
+ */
+import { isClickableFn, kindTone } from './constants'
+
+/** Escapes text used inside double-quoted Mermaid flowchart node/edge labels. */
+function escapeFlowLabel (raw) {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '#quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\|/g, '#124;')
+    .replace(/\r?\n/g, '<br/>')
+}
+
+/** Escapes text used in Mermaid sequenceDiagram participant/message labels. */
+function escapeSeqLabel (raw) {
+  return String(raw ?? '')
+    .replace(/#/g, '#35;')
+    .replace(/;/g, '#59;')
+    .replace(/</g, '#lt;')
+    .replace(/>/g, '#gt;')
+    .replace(/\r?\n/g, ' ')
+    .trim()
+}
+
+function getTonePalette (isDark) {
+  return isDark
+    ? {
+        text: '#e2e8f0',
+        muted: '#94a3b8',
+        surface: '#1e293b',
+        border: '#475569',
+        line: '#64748b',
+        blue: '#60a5fa',
+        blueBg: '#172554',
+        sky: '#38bdf8',
+        skyBg: '#0c2d48',
+        indigo: '#818cf8',
+        indigoBg: '#1e1b4b',
+        emerald: '#34d399',
+        emeraldBg: '#064e3b',
+        emeraldLine: '#10b981',
+        amber: '#fbbf24',
+        amberBg: '#451a03',
+        amberBorder: '#f59e0b',
+        cyan: '#22d3ee',
+        cyanBg: '#083344',
+        cyanBorder: '#06b6d4',
+        rose: '#fb7185',
+        roseBg: '#4c0519',
+        roseLine: '#f43f5e',
+      }
+    : {
+        text: '#0f172a',
+        muted: '#475569',
+        surface: '#f8fafc',
+        border: '#cbd5e1',
+        line: '#64748b',
+        blue: '#2563eb',
+        blueBg: '#eff6ff',
+        sky: '#0284c7',
+        skyBg: '#e0f2fe',
+        indigo: '#4f46e5',
+        indigoBg: '#eef2ff',
+        emerald: '#065f46',
+        emeraldBg: '#ecfdf5',
+        emeraldLine: '#10b981',
+        amber: '#92400e',
+        amberBg: '#fffbeb',
+        amberBorder: '#f59e0b',
+        cyan: '#155e75',
+        cyanBg: '#ecfeff',
+        cyanBorder: '#06b6d4',
+        rose: '#9f1239',
+        roseBg: '#fff1f2',
+        roseLine: '#f43f5e',
+      }
+}
+
+function formatNodeShape (id, label, shape) {
+  const safe = escapeFlowLabel(label)
+  switch (shape) {
+    case 'stadium': {
+      return `${id}(["${safe}"])`
+    }
+    case 'diamond': {
+      return `${id}{"${safe}"}`
+    }
+    case 'rounded': {
+      return `${id}("${safe}")`
+    }
+    case 'double-circle': {
+      return `${id}((("${safe}")))`
+    }
+    default: {
+      return `${id}["${safe}"]`
+    }
+  }
+}
+
+/**
+ * Step 1 · Business flowchart (`flowchart LR`).
+ * Uses synthetic IDs (`bf_0`, `bf_1`, ...) to avoid Mermaid reserved-word collisions.
+ */
+export function buildBusinessFlowMermaid (data, isDark = false) {
+  const nodes = Array.isArray(data?.nodes) ? data.nodes : []
+  const edges = Array.isArray(data?.edges) ? data.edges : []
+  const p = getTonePalette(isDark)
+
+  const idMap = new Map()
+  const nodeMeta = new Map()
+  const lines = ['flowchart LR']
+
+  nodes.forEach((node, idx) => {
+    const safeId = `bf_${idx}`
+    idMap.set(node.id, safeId)
+    nodeMeta.set(safeId, node)
+
+    const type = node.type || 'process'
+    const shape = type === 'start'
+      ? 'stadium'
+      : type === 'decision'
+        ? 'diamond'
+        : type === 'success'
+          ? 'rounded'
+          : 'rect'
+
+    lines.push(`  ${formatNodeShape(safeId, node.label || node.id, shape)}:::${type}`)
+  })
+
+  const linkStyles = []
+  let edgeIdx = 0
+  for (const edge of edges) {
+    const fromId = idMap.get(edge.from)
+    const toId = idMap.get(edge.to)
+    if (!fromId || !toId) continue
+
+    const targetNode = nodes.find(n => n.id === edge.to)
+    const isError = edge.style === 'error' || targetNode?.type === 'error'
+    const isSuccess = edge.style === 'success'
+
+    const arrow = edge.label
+      ? `-->|"${escapeFlowLabel(edge.label)}"|`
+      : '-->'
+    lines.push(`  ${fromId} ${arrow} ${toId}`)
+
+    if (isError) {
+      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.roseLine},stroke-width:2px,color:${p.rose}`)
+    } else if (isSuccess) {
+      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.emeraldLine},stroke-width:2px,color:${p.emerald}`)
+    } else {
+      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.line},stroke-width:1.8px,color:${p.muted}`)
+    }
+    edgeIdx += 1
+  }
+
+  lines.push(
+    ...linkStyles,
+    `  classDef start fill:${p.blueBg},stroke:${p.blue},stroke-width:1.8px,color:${p.text}`,
+    `  classDef process fill:${p.surface},stroke:${p.border},stroke-width:1.5px,color:${p.text}`,
+    `  classDef decision fill:${p.amberBg},stroke:${p.amberBorder},stroke-width:1.8px,color:${p.text}`,
+    `  classDef error fill:${p.roseBg},stroke:${p.roseLine},stroke-width:1.8px,color:${p.rose}`,
+    `  classDef success fill:${p.emeraldBg},stroke:${p.emeraldLine},stroke-width:1.8px,color:${p.emerald}`,
+  )
+
+  return {
+    code: lines.join('\n'),
+    nodeMeta,
+  }
+}
+
+/**
+ * Step 2 · Sequence diagram (`sequenceDiagram`).
+ * Returns `participants` and `messages` arrays aligned in exact Mermaid render order.
+ */
+export function buildSequenceMermaid (flow, functions = {}) {
+  const participants = Array.isArray(flow?.participants) ? flow.participants : []
+  const messages = Array.isArray(flow?.messages) ? flow.messages : []
+
+  const lines = ['sequenceDiagram']
+  const participantMeta = participants.map((p, idx) => {
+    const alias = `p${idx}`
+    const label = escapeSeqLabel(p.name || alias).replace(/:/g, ' -')
+    lines.push(`  participant ${alias} as ${label}`)
+    return { alias, ...p }
+  })
+
+  const messageMeta = []
+  for (const msg of messages) {
+    const fromAlias = participantMeta[msg.from]?.alias
+    const toAlias = participantMeta[msg.to]?.alias
+    if (!fromAlias || !toAlias) continue
+
+    const fn = functions[msg.fnId] || null
+    const isStd = msg.kind === 'std' || fn?.kind === 'std'
+    const hasVar = Boolean(fn?.inputs?.some(i => i.isVar))
+    const clickable = isClickableFn(fn)
+    const arrow = isStd ? '-->>' : '->>'
+
+    const parts = []
+    if (msg.step) parts.push(`Step ${msg.step}:`)
+    parts.push(msg.label || fn?.name || '')
+    if (hasVar) parts.push('[var]')
+    if (clickable) parts.push('↗')
+
+    const text = escapeSeqLabel(parts.join(' '))
+    lines.push(`  ${fromAlias}${arrow}${toAlias}: ${text}`)
+
+    messageMeta.push({
+      msg,
+      fn,
+      tone: kindTone(msg.kind || fn?.kind),
+      isStd,
+      hasVar,
+      clickable,
+    })
+  }
+
+  return {
+    code: lines.join('\n'),
+    participantMeta,
+    messageMeta,
+  }
+}
+
+/**
+ * Step 5 · Recursive control-flow graph (`flowchart TD`) for a function's `cfg`.
+ * Returns `{ code, nodeMeta }` where `nodeMeta` maps synthetic ID (`cf_0`, ...)
+ * to `{ node, child, clickable, isStd }`.
+ */
+export function buildCodeFlowMermaid (nodes = [], functions = {}, isDark = false) {
+  const list = Array.isArray(nodes) ? nodes : []
+  if (list.length === 0) {
+    return { code: '', nodeMeta: new Map() }
+  }
+
+  const p = getTonePalette(isDark)
+  const lines = ['flowchart TD']
+  const nodeMeta = new Map()
+  const linkStyles = []
+  let nextId = 0
+  let edgeIdx = 0
+
+  function alloc (meta) {
+    const id = `cf_${nextId}`
+    nextId += 1
+    nodeMeta.set(id, meta)
+    return id
+  }
+
+  function addEdge (fromId, toId, label = '', style = 'default') {
+    const arrow = label ? `-->|"${escapeFlowLabel(label)}"|` : '-->'
+    lines.push(`  ${fromId} ${arrow} ${toId}`)
+    if (style === 'no') {
+      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.roseLine},stroke-width:2px,color:${p.rose}`)
+    } else if (style === 'yes') {
+      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.emeraldLine},stroke-width:2px,color:${p.emerald}`)
+    } else {
+      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.line},stroke-width:1.8px`)
+    }
+    edgeIdx += 1
+  }
+
+  function emitSequence (seq, prevEdge = null) {
+    let previous = null
+    let pendingEdge = prevEdge
+
+    for (const node of seq) {
+      const child = node.fnId ? functions[node.fnId] || null : null
+      const clickable = isClickableFn(child)
+      const isStd = child?.kind === 'std'
+      const id = alloc({ node, child, clickable, isStd })
+
+      if (node.type === 'start') {
+        const label = node.text || 'Start'
+        lines.push(`  ${formatNodeShape(id, label, 'stadium')}:::start`)
+      } else if (node.type === 'end') {
+        const label = node.text || 'End'
+        // Use a compact stadium for longer labels so double-circle stays readable.
+        const shape = label.length <= 16 ? 'double-circle' : 'stadium'
+        lines.push(`  ${formatNodeShape(id, label, shape)}:::endNode`)
+      } else if (node.type === 'decision') {
+        const title = child?.purpose ? `${child.purpose}?` : (node.text || 'Decision?')
+        const label = child
+          ? `${title}\n${child.name}${clickable ? ' ↘' : ''}`
+          : title
+        const cls = isStd ? 'decisionStd' : 'decision'
+        lines.push(`  ${formatNodeShape(id, label, 'diamond')}:::${cls}`)
+      } else {
+        const kindTag = node.type === 'error'
+          ? 'ERROR / BLOCK'
+          : node.type === 'exit'
+            ? 'EXIT'
+            : 'PROCESS'
+        const mainText = child?.purpose || node.text || kindTag
+        const labelLines = [kindTag, mainText]
+        if (child?.name) labelLines.push(`${child.name}${clickable ? ' ↘' : ''}`)
+        const shape = node.type === 'exit' ? 'stadium' : 'rect'
+        const tone = child ? kindTone(child.kind) : ''
+        const cls = node.type === 'error'
+          ? (isStd ? 'errorStd' : 'error')
+          : node.type === 'exit'
+            ? 'exit'
+            : isStd
+              ? 'linkedStd'
+              : clickable
+                ? `linked_${tone || 'sky'}`
+                : 'process'
+        lines.push(`  ${formatNodeShape(id, labelLines.join('\n'), shape)}:::${cls}`)
+      }
+
+      if (pendingEdge) {
+        addEdge(pendingEdge.fromId, id, pendingEdge.label, pendingEdge.style)
+        pendingEdge = null
+      } else if (previous) {
+        addEdge(previous, id)
+      }
+
+      if (node.type === 'decision') {
+        const noBranch = Array.isArray(node.noBranch) ? node.noBranch : []
+        const yesBranch = Array.isArray(node.yesBranch) ? node.yesBranch : []
+        if (noBranch.length > 0) {
+          emitSequence(noBranch, { fromId: id, label: 'No', style: 'no' })
+        }
+        if (yesBranch.length > 0) {
+          emitSequence(yesBranch, { fromId: id, label: 'Yes', style: 'yes' })
+        }
+        previous = null
+      } else {
+        previous = id
+      }
+    }
+  }
+
+  emitSequence(list)
+
+  lines.push(
+    ...linkStyles,
+    `  classDef start fill:${p.text},stroke:${p.text},stroke-width:1.5px,color:${isDark ? '#0f172a' : '#ffffff'}`,
+    `  classDef endNode fill:${p.emeraldBg},stroke:${p.emeraldLine},stroke-width:2px,color:${p.emerald}`,
+    `  classDef decision fill:${p.amberBg},stroke:${p.amberBorder},stroke-width:2px,color:${p.text}`,
+    `  classDef decisionStd fill:${p.cyanBg},stroke:${p.cyanBorder},stroke-width:2px,stroke-dasharray:6 4,color:${p.text}`,
+    `  classDef process fill:${p.surface},stroke:${p.border},stroke-width:1.5px,color:${p.text}`,
+    `  classDef linked_sky fill:${p.skyBg},stroke:${p.sky},stroke-width:1.8px,color:${p.text}`,
+    `  classDef linked_indigo fill:${p.indigoBg},stroke:${p.indigo},stroke-width:1.8px,color:${p.text}`,
+    `  classDef linked_emerald fill:${p.emeraldBg},stroke:${p.emeraldLine},stroke-width:1.8px,color:${p.text}`,
+    `  classDef linked_cyan fill:${p.cyanBg},stroke:${p.cyanBorder},stroke-width:1.8px,color:${p.text}`,
+    `  classDef linked_amber fill:${p.amberBg},stroke:${p.amberBorder},stroke-width:1.8px,color:${p.text}`,
+    `  classDef linkedStd fill:${p.cyanBg},stroke:${p.cyanBorder},stroke-width:1.6px,stroke-dasharray:5 4,color:${p.text}`,
+    `  classDef error fill:${p.roseBg},stroke:${p.roseLine},stroke-width:1.8px,color:${p.rose}`,
+    `  classDef errorStd fill:${p.roseBg},stroke:${p.roseLine},stroke-width:1.8px,stroke-dasharray:5 4,color:${p.rose}`,
+    `  classDef exit fill:${p.emeraldBg},stroke:${p.emeraldLine},stroke-width:1.6px,color:${p.emerald}`,
+  )
+
+  return {
+    code: lines.join('\n'),
+    nodeMeta,
+  }
+}
+
+/**
+ * Finds the Mermaid flowchart `<g class="node">` elements mapped to their
+ * synthetic node IDs (`bf_0`, `cf_2`, ...).
+ */
+export function findFlowchartNodeElements (svgEl, nodeMeta) {
+  const matches = []
+  if (!svgEl || !nodeMeta?.size) return matches
+
+  for (const el of svgEl.querySelectorAll('g.node')) {
+    const dataId = el.getAttribute('data-id')
+    if (dataId && nodeMeta.has(dataId)) {
+      matches.push({ el, id: dataId, meta: nodeMeta.get(dataId) })
+      continue
+    }
+    const domId = el.getAttribute('id') || ''
+    for (const key of nodeMeta.keys()) {
+      // Mermaid flowchart DOM IDs follow the pattern `flowchart-<id>-<num>`.
+      if (domId.includes(`-${key}-`) || domId.endsWith(`-${key}`)) {
+        matches.push({ el, id: key, meta: nodeMeta.get(key) })
+        break
+      }
+    }
+  }
+  return matches
+}
