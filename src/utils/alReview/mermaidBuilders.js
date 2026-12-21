@@ -5,7 +5,133 @@
  * hover tooltips (`useFnTooltip`) and click navigation (`InspectorDrawer`) onto
  * the SVG rendered by Mermaid without using `securityLevel: 'loose'`.
  */
-import { isClickableFn, kindTone } from './constants'
+import {
+  isClickableFn,
+  kindTone,
+  PARTICIPANT_KINDS,
+  resolveParticipantKind,
+  resolveScopeStatus,
+  SCOPE_CATEGORIES,
+  SCOPE_CATEGORY_TYPES,
+  SCOPE_STATUS_META,
+} from './constants'
+
+/** Escapes text used inside quoted Mermaid mindmap node labels (`id["..."]`). */
+function escapeMindmapLabel (raw) {
+  return String(raw ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/"/g, "'")
+    .trim()
+}
+
+/**
+ * Step 1 · Scope mindmap (`mindmap`).
+ * Renders ONLY the root task label, category branch labels, and touched AL object names.
+ * No logic or parameters are shown inside the diagram; full details live in `nodeMeta` for hover tooltips.
+ */
+export function buildScopeMindmapMermaid (data) {
+  const groups = Array.isArray(data?.groups) ? data.groups : []
+  const byType = new Map()
+
+  for (const group of groups) {
+    if (!group?.type || !SCOPE_CATEGORY_TYPES[group.type]) continue
+    const list = byType.get(group.type) || []
+    for (const item of Array.isArray(group.items) ? group.items : []) {
+      if (item?.name) list.push(item)
+    }
+    byType.set(group.type, list)
+  }
+
+  const rootLabel = escapeMindmapLabel(data?.root || 'Task Scope')
+  const lines = [
+    'mindmap',
+    `  root("${rootLabel}")`,
+    '    :::scope-root',
+  ]
+
+  const nodeMeta = new Map()
+  const categoryCounts = []
+  let totalObjects = 0
+  let seq = 0
+
+  for (const category of SCOPE_CATEGORIES) {
+    const items = byType.get(category.type) || []
+    categoryCounts.push({
+      ...category,
+      count: items.length,
+    })
+    if (items.length === 0) continue
+
+    totalObjects += items.length
+    const branchId = `grp_${category.type}`
+    lines.push(`    ${branchId}["${escapeMindmapLabel(category.label)}"]`)
+    lines.push(`      :::scope-cat scope-${category.type}`)
+
+    for (const item of items) {
+      const id = `sc_${seq}`
+      seq += 1
+      const label = escapeMindmapLabel(item.name)
+      const statusKey = resolveScopeStatus(item.status)
+      const statusTone = SCOPE_STATUS_META[statusKey].tone
+      lines.push(`      ${id}["${label}"]`)
+      lines.push(`        :::scope-leaf scope-status-${statusKey} ${id}`)
+      nodeMeta.set(id, {
+        id,
+        label,
+        category: category.type,
+        categoryLabel: category.label,
+        tone: category.tone,
+        statusKey,
+        statusTone,
+        item,
+      })
+    }
+  }
+
+  return {
+    code: lines.join('\n'),
+    nodeMeta,
+    categoryCounts,
+    totalObjects,
+  }
+}
+
+/**
+ * Finds the rendered Mermaid mindmap leaf `<g>` elements mapped to their
+ * synthetic node IDs (`sc_0`, `sc_1`, ...).
+ */
+export function findMindmapNodeElements (svgEl, nodeMeta) {
+  const matches = []
+  if (!svgEl || !nodeMeta?.size) return matches
+
+  const candidates = [...svgEl.querySelectorAll('g.mindmap-node, g.node')]
+  const used = new Set()
+  const normalizeText = value => String(value ?? '').replace(/\s+/g, ' ').trim()
+
+  for (const [id, meta] of nodeMeta.entries()) {
+    let found = candidates.find(el => !used.has(el) && el.classList.contains(id))
+    if (!found) {
+      found = candidates.find(el => !used.has(el) && el.getAttribute('data-id') === id)
+    }
+    if (!found) {
+      found = candidates.find(el => {
+        if (used.has(el)) return false
+        const domId = el.getAttribute('id') || ''
+        return domId === id || domId.includes(`-${id}-`) || domId.endsWith(`-${id}`)
+      })
+    }
+    if (!found) {
+      const target = normalizeText(meta.label)
+      found = candidates.find(el => !used.has(el) && el.classList.contains('scope-leaf') && normalizeText(el.textContent) === target)
+    }
+    if (found) {
+      used.add(found)
+      matches.push({ el: found, id, meta })
+    }
+  }
+
+  return matches
+}
 
 /** Escapes text used inside double-quoted Mermaid flowchart node/edge labels. */
 function escapeFlowLabel (raw) {
@@ -176,35 +302,57 @@ export function buildBusinessFlowMermaid (data, isDark = false) {
 }
 
 /**
- * Step 2 · Sequence diagram (`sequenceDiagram`).
- * Returns `participants` and `messages` arrays aligned in exact Mermaid render order.
+ * Step 3 · Sequence diagram (`sequenceDiagram`).
+ * Keeps the diagram focused on the main flow (Page / Codeunit level), excluding `table`
+ * columns and low-level table read/write steps (which remain in Step 5 drill-down).
+ * Returns `participantMeta` and `messageMeta` arrays aligned in exact Mermaid render order.
  */
 export function buildSequenceMermaid (flow, functions = {}) {
-  const participants = Array.isArray(flow?.participants) ? flow.participants : []
+  const rawParticipants = Array.isArray(flow?.participants) ? flow.participants : []
   const messages = Array.isArray(flow?.messages) ? flow.messages : []
 
+  const classified = rawParticipants.map((p, origIdx) => {
+    const kind = resolveParticipantKind(p)
+    const kindMeta = PARTICIPANT_KINDS[kind] || PARTICIPANT_KINDS.other
+    return { origIdx, p, kind, tone: kindMeta.tone, muted: Boolean(kindMeta.muted) }
+  })
+
+  const nonTable = classified.filter(entry => entry.kind !== 'table')
+  const kept = nonTable.length > 0 ? nonTable : classified
+
   const lines = ['sequenceDiagram']
-  const participantMeta = participants.map((p, idx) => {
+  const aliasByOrigIdx = new Map()
+  const participantMeta = kept.map((entry, idx) => {
     const alias = `p${idx}`
-    const label = escapeSeqLabel(p.name || alias).replace(/:/g, ' -')
+    const label = escapeSeqLabel(entry.p.name || alias).replace(/:/g, ' -')
     lines.push(`  participant ${alias} as ${label}`)
-    return { alias, ...p }
+    aliasByOrigIdx.set(entry.origIdx, alias)
+    return { alias, ...entry.p, kind: entry.kind, tone: entry.tone, muted: entry.muted }
   })
 
   const messageMeta = []
   for (const msg of messages) {
-    const fromAlias = participantMeta[msg.from]?.alias
-    const toAlias = participantMeta[msg.to]?.alias
-    if (!fromAlias || !toAlias) continue
+    const fromAlias = aliasByOrigIdx.get(msg.from)
+    if (!fromAlias) continue
 
     const fn = functions[msg.fnId] || null
+    const effectiveKind = msg.kind || fn?.kind
     const isStd = msg.kind === 'std' || fn?.kind === 'std'
+
+    let toAlias = aliasByOrigIdx.get(msg.to)
+    if (!toAlias) {
+      // Target was a filtered-out Table column: drop low-level std/helper steps,
+      // and keep main custom steps (event/new) as self-calls on the calling Codeunit.
+      if (isStd || effectiveKind === 'helper') continue
+      if (effectiveKind !== 'new' && effectiveKind !== 'event') continue
+      toAlias = fromAlias
+    }
+
     const hasVar = Boolean(fn?.inputs?.some(i => i.isVar))
     const clickable = isClickableFn(fn)
     const arrow = isStd ? '-->>' : '->>'
 
     const parts = []
-    if (msg.step) parts.push(`Step ${msg.step}:`)
     parts.push(msg.label || fn?.name || '')
     if (hasVar) parts.push('[var]')
     if (clickable) parts.push('↗')
@@ -345,14 +493,14 @@ export function buildCodeFlowMermaid (nodes = [], functions = {}, isDark = false
     `  classDef start fill:${p.text},stroke:${p.text},stroke-width:1.5px,color:${isDark ? '#0f172a' : '#ffffff'}`,
     `  classDef endNode fill:${p.emeraldBg},stroke:${p.emeraldLine},stroke-width:2px,color:${p.emerald}`,
     `  classDef decision fill:${p.amberBg},stroke:${p.amberBorder},stroke-width:2px,color:${p.text}`,
-    `  classDef decisionStd fill:${p.cyanBg},stroke:${p.cyanBorder},stroke-width:2px,stroke-dasharray:6 4,color:${p.text}`,
+    `  classDef decisionStd fill:${p.surface},stroke:${p.border},stroke-width:1.5px,stroke-dasharray:6 4,color:${p.muted}`,
     `  classDef process fill:${p.surface},stroke:${p.border},stroke-width:1.5px,color:${p.text}`,
     `  classDef linked_sky fill:${p.skyBg},stroke:${p.sky},stroke-width:1.8px,color:${p.text}`,
     `  classDef linked_indigo fill:${p.indigoBg},stroke:${p.indigo},stroke-width:1.8px,color:${p.text}`,
     `  classDef linked_emerald fill:${p.emeraldBg},stroke:${p.emeraldLine},stroke-width:1.8px,color:${p.text}`,
     `  classDef linked_cyan fill:${p.cyanBg},stroke:${p.cyanBorder},stroke-width:1.8px,color:${p.text}`,
     `  classDef linked_amber fill:${p.amberBg},stroke:${p.amberBorder},stroke-width:1.8px,color:${p.text}`,
-    `  classDef linkedStd fill:${p.cyanBg},stroke:${p.cyanBorder},stroke-width:1.6px,stroke-dasharray:5 4,color:${p.text}`,
+    `  classDef linkedStd fill:${p.surface},stroke:${p.border},stroke-width:1.5px,stroke-dasharray:5 4,color:${p.muted}`,
     `  classDef error fill:${p.roseBg},stroke:${p.roseLine},stroke-width:1.8px,color:${p.rose}`,
     `  classDef errorStd fill:${p.roseBg},stroke:${p.roseLine},stroke-width:1.8px,stroke-dasharray:5 4,color:${p.rose}`,
     `  classDef exit fill:${p.emeraldBg},stroke:${p.emeraldLine},stroke-width:1.6px,color:${p.emerald}`,

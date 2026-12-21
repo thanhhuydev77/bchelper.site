@@ -14,7 +14,7 @@
         <div>
           <h3 class="import-card__title">Import Review JSON (Unified Bundle)</h3>
           <p class="import-card__subtitle">
-            Import <strong>all 4 keys</strong> or only <strong>1–2 keys</strong> to update partially:
+            Import <strong>all {{ BUNDLE_KEYS.length }} keys</strong> or only <strong>1–2 keys</strong> to update partially:
             <template v-for="(item, i) in BUNDLE_KEYS" :key="item.key">
               <code class="alr-mono" :class="`alr-tone-${item.tone} key-name`">{{ item.key }}</code>{{ i < BUNDLE_KEYS.length - 1 ? ', ' : '' }}
             </template>
@@ -127,7 +127,7 @@
   }
 
   function copyTemplate () {
-    copyAndNotify(toJson(store.getDefaultBundle()), 'Copied 4-key template JSON')
+    copyAndNotify(toJson(store.getDefaultBundle()), `Copied ${BUNDLE_KEYS.length}-key template JSON`)
   }
 
   function copyGuide () {

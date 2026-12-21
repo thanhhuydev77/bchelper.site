@@ -1,6 +1,6 @@
 <!--
   AL Task Review Studio — review an AL change in 5 steps:
-  1 business flow · 1b table/page changes · 2 sequence · 4 input/output · 5 code flow.
+  1 business flow · 2 scope mindmap · 3 sequence · 4 input/output · 5 code flow.
 
   This page only composes the step components and wires them to the store.
   See src/components/al-review/README.md for the structure.
@@ -50,16 +50,20 @@
     <div class="review-steps">
       <TaskBanner :checked="state.checkedSteps" :task="state.task" @toggle="toggleChecked" />
 
-      <BusinessFlowDiagram :data="state.business" />
+      <BusinessFlowDiagram :collapsed="Boolean(state.checkedSteps.s1)" :data="state.business" />
 
-      <SchemaChangesGrid :schema="state.schema" />
+      <ScopeMindmapDiagram
+        :collapsed="Boolean(state.checkedSteps.s0)"
+        :data="state.scope"
+        @open-item="openScopeItem"
+      />
 
       <SequenceDiagram
         :active-flow="activeFlow"
         :flows="state.flows"
         :functions="state.functions"
         :selected-fn-id="selectedFnId"
-        @open-fn="id => openFunction(id, { reset: true })"
+        @open-fn="openFnFromSequence"
         @select-flow="setActiveFlow"
       />
 
@@ -74,6 +78,8 @@
       @navigate="openFunction"
     />
 
+    <ScopeCodeDrawer :item="selectedScopeItem" @close="selectedScopeItem = null" />
+
     <FnTooltip />
 
     <ImportBundleDialog v-model="importOpen" />
@@ -81,13 +87,14 @@
 </template>
 
 <script setup>
-  import { onBeforeUnmount, ref } from 'vue'
+  import { onBeforeUnmount, ref, watch } from 'vue'
   import BusinessFlowDiagram from '@/components/al-review/BusinessFlowDiagram.vue'
   import FnTooltip from '@/components/al-review/FnTooltip.vue'
   import ImportBundleDialog from '@/components/al-review/ImportBundleDialog.vue'
   import InspectorDrawer from '@/components/al-review/InspectorDrawer.vue'
   import KindLegend from '@/components/al-review/KindLegend.vue'
-  import SchemaChangesGrid from '@/components/al-review/SchemaChangesGrid.vue'
+  import ScopeCodeDrawer from '@/components/al-review/ScopeCodeDrawer.vue'
+  import ScopeMindmapDiagram from '@/components/al-review/ScopeMindmapDiagram.vue'
   import SequenceDiagram from '@/components/al-review/SequenceDiagram.vue'
   import TaskBanner from '@/components/al-review/TaskBanner.vue'
   import { useAlReviewStore } from '@/composables/useAlReviewStore'
@@ -107,11 +114,27 @@
   } = useAlReviewStore()
 
   const importOpen = ref(false)
+  const selectedScopeItem = ref(null)
 
-  // The store is a singleton: don't leave the inspector or tooltip open when navigating away.
+  function openScopeItem (item) {
+    closeInspector()
+    selectedScopeItem.value = item
+  }
+
+  function openFnFromSequence (id) {
+    selectedScopeItem.value = null
+    openFunction(id, { reset: true })
+  }
+
+  watch(() => state.scope, () => {
+    selectedScopeItem.value = null
+  })
+
+  // The store is a singleton: don't leave the inspector, scope drawer, or tooltip open when navigating away.
   const tooltip = useFnTooltip()
   onBeforeUnmount(() => {
     closeInspector()
+    selectedScopeItem.value = null
     tooltip.hide()
   })
 </script>

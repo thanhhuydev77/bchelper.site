@@ -2,6 +2,7 @@
 <template>
   <ReviewSection
     :badge="data.diagramType || 'Flowchart'"
+    :collapsed="collapsed"
     collapsible
     step="1"
     :subtitle="data.subtitle || 'Imported from JSON'"
@@ -27,6 +28,7 @@
 
   const props = defineProps({
     data: { type: Object, required: true },
+    collapsed: { type: Boolean, default: false },
   })
 
   const tooltip = useFnTooltip()

@@ -2,7 +2,7 @@
  * Validation for every part of a review bundle.
  * Each validator returns `{ ok: true }` or `{ ok: false, error }`.
  */
-import { BUNDLE_KEYS, BUSINESS_NODE_TYPES } from './constants'
+import { BUNDLE_KEYS, BUSINESS_NODE_TYPES, SCOPE_CATEGORY_TYPES } from './constants'
 
 const ok = () => ({ ok: true })
 const fail = error => ({ ok: false, error })
@@ -11,6 +11,28 @@ const hasKey = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key)
 
 export function validateTask (task) {
   return isObject(task) ? ok() : fail('Value must be a JSON object.')
+}
+
+export function validateScope (data) {
+  if (!isObject(data)) return fail('Value must be a JSON object.')
+  if (!Array.isArray(data.groups) || data.groups.length === 0) return fail('Missing or empty "groups" array.')
+
+  for (const group of data.groups) {
+    if (!isObject(group)) return fail('Each group must be a JSON object.')
+    if (!group.type || !SCOPE_CATEGORY_TYPES[group.type]) {
+      const allowed = Object.keys(SCOPE_CATEGORY_TYPES).join(', ')
+      return fail(`Invalid scope group type "${group.type}". Allowed: ${allowed}.`)
+    }
+    if (!Array.isArray(group.items)) {
+      return fail(`Scope group "${group.type}" is missing "items" array.`)
+    }
+    for (const item of group.items) {
+      if (!isObject(item) || typeof item.name !== 'string' || !item.name.trim()) {
+        return fail(`Each item in scope group "${group.type}" must include a non-empty "name".`)
+      }
+    }
+  }
+  return ok()
 }
 
 export function validateBusiness (data) {
@@ -32,13 +54,6 @@ export function validateBusiness (data) {
       return fail(`Edge references unknown node: "${edge?.from}" -> "${edge?.to}".`)
     }
   }
-  return ok()
-}
-
-export function validateSchema (data) {
-  if (!isObject(data)) return fail('Value must be a JSON object.')
-  if (!Array.isArray(data.items) || data.items.length === 0) return fail('Missing or empty "items" array.')
-  if (data.items.some(item => !item?.title)) return fail('Each entry in "items" must include "title".')
   return ok()
 }
 
@@ -70,8 +85,8 @@ export function validateFlows (data) {
 
 const SECTION_VALIDATORS = {
   task: validateTask,
+  step1_scope: validateScope,
   step1_business: validateBusiness,
-  step1b_schema: validateSchema,
   step2_4_5_flows: validateFlows,
 }
 

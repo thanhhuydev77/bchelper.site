@@ -1,7 +1,7 @@
 # AL Task Review Studio
 
 Page: `src/pages/ALTaskReview.vue` (route `/ALTaskReview`).
-It reviews an AL change in 5 steps: 1 business flow · 1b table/page changes · 2 sequence · 4 input/output · 5 code flow.
+It reviews an AL change in 5 steps: 1 business flow · 2 scope mindmap · 3 sequence · 4 input/output · 5 code flow.
 
 ## Where things live
 
@@ -10,7 +10,7 @@ It reviews an AL change in 5 steps: 1 business flow · 1b table/page changes · 
 | Sample data (the default bundle) | `src/data/alReview/defaultBundle.js` |
 | Constants (bundle keys, checklist, function kinds, storage keys) | `src/utils/alReview/constants.js` |
 | Validation of each bundle section | `src/utils/alReview/validators.js` |
-| Step 1, 2 & 5 Mermaid builders | `src/utils/alReview/mermaidBuilders.js` |
+| Step 1, 2, 3 & 5 Mermaid builders | `src/utils/alReview/mermaidBuilders.js` |
 | Lazy Mermaid renderer & dark-mode watcher | `src/utils/alReview/mermaidRenderer.js` |
 | Markdown guide for the JSON format | `src/utils/alReview/jsonGuide.js` |
 | State, localStorage, import / export, inspector navigation | `src/composables/useAlReviewStore.js` |
@@ -25,10 +25,11 @@ It reviews an AL change in 5 steps: 1 business flow · 1b table/page changes · 
 | `TaskBanner` | Task title/metadata and the review checklist |
 | `MermaidDiagram` | Shared Mermaid SVG renderer (lazy-load, theme-aware) |
 | `BusinessFlowDiagram` | Step 1: business flowchart rendered with Mermaid |
-| `SchemaChangesGrid` / `SchemaCard` | Step 1b: TableExt / PageExt cards, 3–5 per row |
-| `SequenceDiagram` | Step 2: sequence diagram rendered with Mermaid |
+| `ScopeMindmapDiagram` | Step 2: scope mindmap rendered with Mermaid (object names only, rich category hover, click for code changes) |
+| `ScopeCodeDrawer` | Slide-over showing related AL code changes / diff when clicking a scope node |
+| `SequenceDiagram` | Step 3: sequence diagram rendered with Mermaid |
 | `KindLegend` | Color legend for function kinds |
-| `FnTooltip` | Floating Step 4 preview, rendered once per page |
+| `FnTooltip` | Floating preview (scope object details, notes, Step 4 I/O), rendered once per page |
 | `InspectorDrawer` | Slide-over with the call path, Step 4 and Step 5 |
 | `IoContract` | Step 4: inputs, outputs, side-effects |
 | `CodeFlowNodes` | Step 5: control-flow graph (`fn.cfg`) rendered with Mermaid |

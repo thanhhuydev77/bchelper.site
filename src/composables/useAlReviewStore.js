@@ -12,7 +12,7 @@ import {
   validateBundle,
   validateBusiness,
   validateFlows,
-  validateSchema,
+  validateScope,
 } from '@/utils/alReview/validators'
 
 function readStorage (key, validate, fallback) {
@@ -43,8 +43,8 @@ function loadInitialState () {
 
   return {
     task: savedTask?.title ? savedTask : defaults.task,
+    scope: readStorage(STORAGE_KEYS.scope, validateScope, defaults.step1_scope),
     business: readStorage(STORAGE_KEYS.business, validateBusiness, defaults.step1_business),
-    schema: readStorage(STORAGE_KEYS.schema, validateSchema, defaults.step1b_schema),
     flows: flows.flows,
     functions: flows.functions,
     activeFlowId: flows.flows[0].id,
@@ -106,8 +106,8 @@ export function useAlReviewStore () {
   function getCurrentBundle () {
     return {
       task: state.task,
+      step1_scope: state.scope,
       step1_business: state.business,
-      step1b_schema: state.schema,
       step2_4_5_flows: { flows: state.flows, functions: state.functions },
     }
   }
@@ -124,13 +124,13 @@ export function useAlReviewStore () {
       state.task = { ...state.task, ...bundle.task }
       writeStorage(STORAGE_KEYS.task, state.task)
     }
+    if (result.keys.includes('step1_scope')) {
+      state.scope = bundle.step1_scope
+      writeStorage(STORAGE_KEYS.scope, state.scope)
+    }
     if (result.keys.includes('step1_business')) {
       state.business = bundle.step1_business
       writeStorage(STORAGE_KEYS.business, state.business)
-    }
-    if (result.keys.includes('step1b_schema')) {
-      state.schema = bundle.step1b_schema
-      writeStorage(STORAGE_KEYS.schema, state.schema)
     }
     if (result.keys.includes('step2_4_5_flows')) {
       const { flows, functions } = bundle.step2_4_5_flows

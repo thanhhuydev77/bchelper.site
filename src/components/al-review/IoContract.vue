@@ -1,6 +1,14 @@
-<!-- Step 4 · Input parameters, outputs and side-effects of one function. -->
+<!-- Step 4 · Input parameters, outputs and conditional Commit() warning. -->
 <template>
   <div class="io-contract">
+    <div v-if="commitInfo.detected" class="io-commit-warning" role="alert">
+      <v-icon class="io-commit-warning__icon" size="16">mdi-alert-outline</v-icon>
+      <div class="io-commit-warning__body">
+        <div class="io-commit-warning__title">Commit() Warning</div>
+        <div class="io-commit-warning__text">{{ commitInfo.message }}</div>
+      </div>
+    </div>
+
     <div>
       <h4 class="alr-section-label">Input Parameters</h4>
       <div class="io-table-wrap">
@@ -37,22 +45,48 @@
         </div>
       </div>
     </div>
-
-    <div>
-      <h4 class="alr-section-label">Side-Effects &amp; Data Safety</h4>
-      <ul class="io-effects">
-        <li v-for="effect in fn.sideEffects || []" :key="effect">
-          <span class="io-effects__bullet">•</span>
-          <span>{{ effect }}</span>
-        </li>
-      </ul>
-    </div>
   </div>
 </template>
 
 <script setup>
-  defineProps({
+  import { computed } from 'vue'
+
+  const props = defineProps({
     fn: { type: Object, required: true },
+  })
+
+  const DEFAULT_COMMIT_MESSAGE = 'Hàm có gọi Commit() — có thể phá vỡ rollback transaction khi phát sinh lỗi.'
+  const NEGATED_OR_DEFERRED_COMMIT = /\b(?:no|not|without|never|non|không|khong)\b.*\bcommit\b|\bdeferred\b/i
+
+  function stripAlCommentsAndStrings (code) {
+    return String(code || '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+      .replace(/'(?:''|[^'\n])*'/g, "''")
+  }
+
+  const commitInfo = computed(() => {
+    const fn = props.fn
+    if (!fn || fn.hasCommit === false) return { detected: false, message: '' }
+
+    if (fn.hasCommit === true) {
+      return { detected: true, message: fn.commitWarning || DEFAULT_COMMIT_MESSAGE }
+    }
+
+    const cleanCode = stripAlCommentsAndStrings(fn.alCode)
+    if (/\bcommit\s*(?:\(\s*\)|;)/i.test(cleanCode)) {
+      return { detected: true, message: fn.commitWarning || DEFAULT_COMMIT_MESSAGE }
+    }
+
+    const commitEffect = (fn.sideEffects || []).find(effect => {
+      const text = String(effect || '')
+      return /\bcommit\b/i.test(text) && !NEGATED_OR_DEFERRED_COMMIT.test(text)
+    })
+    if (commitEffect) {
+      return { detected: true, message: fn.commitWarning || commitEffect }
+    }
+
+    return { detected: false, message: '' }
   })
 </script>
 
@@ -60,7 +94,42 @@
 .io-contract {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+}
+
+.io-commit-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--alr-rose-strong);
+  background-color: color-mix(in srgb, var(--alr-rose) 12%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--alr-rose) 55%, transparent);
+}
+
+.io-commit-warning__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--alr-rose);
+}
+
+.io-commit-warning__body {
+  min-width: 0;
+}
+
+.io-commit-warning__title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.io-commit-warning__text {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--text-primary);
 }
 
 .io-table-wrap {
@@ -142,31 +211,5 @@
   margin-top: 4px;
   font-size: 0.7rem;
   color: var(--text-secondary);
-}
-
-.io-effects {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.75rem;
-}
-
-.io-effects li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  color: var(--text-secondary);
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-}
-
-.io-effects__bullet {
-  font-weight: 700;
-  color: var(--alr-sky);
 }
 </style>

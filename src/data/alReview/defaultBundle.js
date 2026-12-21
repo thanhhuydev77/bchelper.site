@@ -3,8 +3,8 @@
  *
  * Shape (4 top-level keys, any subset can be imported):
  *  - task             → banner metadata
+ *  - step1_scope      → scope mindmap (touched Table / Page / Event / Codeunit / Permission)
  *  - step1_business   → business flowchart (nodes / edges)
- *  - step1b_schema    → TableExtension / PageExtension cards
  *  - step2_4_5_flows  → sequence flows + function catalog (I/O + code flow graph)
  *
  * Never mutate these constants directly: use createDefaultBundle() to get a fresh copy.
@@ -14,6 +14,267 @@ const TASK = {
   badge: 'Sample AL Task',
   meta: 'Codeunit 5763 · Table 7320 → 7322',
   title: 'Require Seal No. when posting Warehouse Shipment & copy to Posted Header',
+}
+
+const STEP1_SCOPE = {
+  title: 'Scope',
+  diagramType: 'Mindmap',
+  root: 'Seal No. on Whse. Shipment',
+  groups: [
+    {
+      type: 'table',
+      items: [
+        {
+          name: 'Location (14)',
+          status: 'modified',
+          file: 'src/tableext/LocationExt.TableExt.al',
+          fields: [
+            { name: 'Require Seal Check', dataType: 'Boolean', isNew: true },
+          ],
+          codeChanges: [
+            'tableextension 50100 "Seal Location Ext" extends Location',
+            '{',
+            '    fields',
+            '    {',
+            '+        field(50100; "Require Seal Check"; Boolean)',
+            '+        {',
+            '+            Caption = \'Require Seal Check\';',
+            '+            DataClassification = CustomerContent;',
+            '+        }',
+            '    }',
+            '}',
+          ].join('\n'),
+        },
+        {
+          name: 'Whse. Shpt. Hdr (7320)',
+          status: 'modified',
+          file: 'src/tableext/WhseShptHeaderExt.TableExt.al',
+          fields: [
+            { name: 'Seal No.', dataType: 'Code[30]', isNew: true },
+          ],
+          codeChanges: [
+            'tableextension 50101 "Seal Whse. Shpt. Hdr Ext" extends "Warehouse Shipment Header"',
+            '{',
+            '    fields',
+            '    {',
+            '+        field(50100; "Seal No."; Code[30])',
+            '+        {',
+            '+            Caption = \'Seal No.\';',
+            '+            DataClassification = CustomerContent;',
+            '+        }',
+            '    }',
+            '}',
+          ].join('\n'),
+        },
+        {
+          name: 'Posted Shpt. Hdr (7322)',
+          status: 'modified',
+          file: 'src/tableext/PostedWhseShptHdrExt.TableExt.al',
+          fields: [
+            { name: 'Seal No.', dataType: 'Code[30]', isNew: true },
+          ],
+          codeChanges: [
+            'tableextension 50102 "Seal Posted Whse. Shpt Ext" extends "Posted Whse. Shipment Header"',
+            '{',
+            '    fields',
+            '    {',
+            '+        field(50100; "Seal No."; Code[30])',
+            '+        {',
+            '+            Caption = \'Seal No.\';',
+            '+            DataClassification = CustomerContent;',
+            '+            Editable = false;',
+            '+        }',
+            '    }',
+            '}',
+          ].join('\n'),
+        },
+      ],
+    },
+    {
+      type: 'page',
+      items: [
+        {
+          name: 'Location Card (5703)',
+          status: 'modified',
+          file: 'src/pageext/LocationCardExt.PageExt.al',
+          fields: [
+            { name: 'Require Seal Check', change: 'addlast(Warehouse)', isNew: true },
+          ],
+          codeChanges: [
+            'pageextension 50100 "Seal Location Card Ext" extends "Location Card"',
+            '{',
+            '    layout',
+            '    {',
+            '        addlast(Warehouse)',
+            '        {',
+            '+            field("Require Seal Check"; Rec."Require Seal Check")',
+            '+            {',
+            '+                ApplicationArea = Warehouse;',
+            '+                ToolTip = \'Requires Seal No. when posting Warehouse Shipment.\';',
+            '+            }',
+            '        }',
+            '    }',
+            '}',
+          ].join('\n'),
+        },
+        {
+          name: 'Whse. Shipment (7335)',
+          status: 'modified',
+          file: 'src/pageext/WhseShipmentExt.PageExt.al',
+          fields: [
+            { name: 'Seal No.', change: 'addafter("Shipping Agent")', isNew: true },
+          ],
+          codeChanges: [
+            'pageextension 50101 "Seal Whse. Shipment Ext" extends "Warehouse Shipment"',
+            '{',
+            '    layout',
+            '    {',
+            '        addafter("Shipping Agent")',
+            '        {',
+            '+            field("Seal No."; Rec."Seal No.")',
+            '+            {',
+            '+                ApplicationArea = Warehouse;',
+            '+                ToolTip = \'Specifies the container seal number.\';',
+            '+            }',
+            '        }',
+            '    }',
+            '}',
+          ].join('\n'),
+        },
+        {
+          name: 'Posted Whse. Shpt (7340)',
+          status: 'modified',
+          file: 'src/pageext/PostedWhseShptExt.PageExt.al',
+          fields: [
+            { name: 'Seal No.', change: 'addlast(Shipping) · Editable = false', isNew: true },
+          ],
+          codeChanges: [
+            'pageextension 50102 "Seal Posted Whse. Shpt Ext" extends "Posted Whse. Shipment"',
+            '{',
+            '    layout',
+            '    {',
+            '        addlast(Shipping)',
+            '        {',
+            '+            field("Seal No."; Rec."Seal No.")',
+            '+            {',
+            '+                ApplicationArea = Warehouse;',
+            '+                Editable = false;',
+            '+            }',
+            '        }',
+            '    }',
+            '}',
+          ].join('\n'),
+        },
+      ],
+    },
+    {
+      type: 'event',
+      items: [
+        {
+          name: 'Whse.-Post Shipment (5763)',
+          status: 'modified',
+          file: 'src/codeunit/WhseShptEventSub.Codeunit.al',
+          eventName: 'OnBeforePostedWhseShptHeaderInsert',
+          summary: 'Subscribe để kiểm tra Seal No. bắt buộc và copy sang Posted Whse. Shipment Header trước khi Insert.',
+          codeChanges: [
+            '@@ -1,4 +1,9 @@',
+            '+[EventSubscriber(ObjectType::Codeunit, Codeunit::"Whse.-Post Shipment", \'OnBeforePostedWhseShptHeaderInsert\', \'\', false, false)]',
+            '+local procedure HandleBeforePostedWhseShptHeaderInsert(',
+            '+    var PostedWhseShptHeader: Record "Posted Whse. Shipment Header";',
+            '+    WhseShptHeader: Record "Warehouse Shipment Header")',
+            '+begin',
+            '+    ValidateSealNo(WhseShptHeader);',
+            '+    CopyCustomFieldsToPosted(WhseShptHeader, PostedWhseShptHeader);',
+            '+end;',
+          ].join('\n'),
+        },
+      ],
+    },
+    {
+      type: 'codeunit',
+      items: [
+        {
+          name: 'WhseShpt EventSub',
+          status: 'added',
+          file: 'src/codeunit/WhseShptEventSub.Codeunit.al',
+          summary: 'Codeunit mới lắng nghe event trên CU 5763, gọi ValidateSealNo và CopyCustomFieldsToPosted (không Commit).',
+          codeChanges: [
+            '+codeunit 50100 "WhseShpt EventSub"',
+            '+{',
+            '+    local procedure ValidateSealNo(WhseShptHeader: Record "Warehouse Shipment Header")',
+            '+    var',
+            '+        SetupHelper: Codeunit "Setup Helper";',
+            '+    begin',
+            '+        if not SetupHelper.IsSealCheckEnabled(WhseShptHeader."Location Code") then',
+            '+            exit;',
+            '+',
+            '+        WhseShptHeader.TestField("Seal No.");',
+            '+    end;',
+            '+',
+            '+    local procedure CopyCustomFieldsToPosted(',
+            '+        WhseShptHeader: Record "Warehouse Shipment Header";',
+            '+        var PostedWhseShptHeader: Record "Posted Whse. Shipment Header")',
+            '+    begin',
+            '+        PostedWhseShptHeader."Seal No." := WhseShptHeader."Seal No.";',
+            '+    end;',
+            '+}',
+          ].join('\n'),
+        },
+        {
+          name: 'Setup Helper',
+          status: 'modified',
+          file: 'src/codeunit/SetupHelper.Codeunit.al',
+          summary: 'Cung cấp helper IsSealCheckEnabled đọc cờ Require Seal Check từ Location bằng SetLoadFields + Get.',
+          codeChanges: [
+            '@@ -10,4 +10,16 @@ codeunit 50101 "Setup Helper"',
+            '+    procedure IsSealCheckEnabled(LocationCode: Code[10]): Boolean',
+            '+    var',
+            '+        Location: Record Location;',
+            '+    begin',
+            '+        if LocationCode = \'\' then',
+            '+            exit(false);',
+            '+',
+            '+        Location.SetLoadFields("Require Seal Check");',
+            '+        if Location.Get(LocationCode) then',
+            '+            exit(Location."Require Seal Check");',
+            '+',
+            '+        exit(false);',
+            '+    end;',
+          ].join('\n'),
+        },
+      ],
+    },
+    {
+      type: 'permission',
+      items: [
+        {
+          name: 'WhseShpt Seal PermSet',
+          status: 'added',
+          file: 'src/permissions/WhseShptSeal.PermissionSet.al',
+          summary: 'Cấp quyền Execute cho Codeunit mới và kế thừa quyền đọc/ghi field extension trên Table 14, 7320, 7322.',
+          changes: [
+            'X Codeunit "WhseShpt EventSub"',
+            'R TableData Location',
+            'RM TableData "Warehouse Shipment Header"',
+            'RIM TableData "Posted Whse. Shipment Header"',
+          ],
+          codeChanges: [
+            '+permissionset 50100 "WhseShpt Seal PermSet"',
+            '+{',
+            '+    Assignable = true;',
+            '+    Caption = \'Whse. Shipment Seal Tracking\';',
+            '+',
+            '+    Permissions =',
+            '+        codeunit "WhseShpt EventSub" = X,',
+            '+        tabledata Location = R,',
+            '+        tabledata "Warehouse Shipment Header" = RM,',
+            '+        tabledata "Posted Whse. Shipment Header" = RIM;',
+            '+}',
+          ].join('\n'),
+        },
+      ],
+    },
+  ],
 }
 
 const STEP1_BUSINESS = {
@@ -38,87 +299,15 @@ const STEP1_BUSINESS = {
   ],
 }
 
-const STEP1B_SCHEMA = {
-  relations: 'Location (14) —(check flag)→ Whse. Shpt. Hdr (7320) —(copy Code[30])→ Posted Shpt. Hdr (7322)',
-  checkNote: 'Matching type & length: Code[30]',
-  items: [
-    {
-      id: 'location',
-      title: 'Location',
-      subtitle: 'Control setup',
-      role: 'Setup',
-      color: 'violet',
-      table: {
-        title: 'TableExt · Location (14)',
-        badge: '+1 field',
-        fields: [
-          { name: 'Code', meta: 'PK · Code[10]', isNew: false },
-          { name: 'Require Seal Check', meta: 'Boolean', isNew: true },
-        ],
-      },
-      page: {
-        title: 'PageExt · Location Card (5703)',
-        badge: 'UI',
-        group: 'Warehouse',
-        changes: ['+ addlast(Warehouse): Require Seal Check'],
-      },
-    },
-    {
-      id: 'whse_shpt',
-      title: 'Warehouse Shipment Header',
-      subtitle: 'Source document (input)',
-      role: 'Source',
-      color: 'sky',
-      table: {
-        title: 'TableExt · Whse. Shpt. Hdr (7320)',
-        badge: '+1 field',
-        fields: [
-          { name: 'No.', meta: 'PK · Code[20]', isNew: false },
-          { name: 'Location Code', meta: 'FK → Table 14', isNew: false },
-          { name: 'Seal No.', meta: 'Code[30]', isNew: true },
-        ],
-      },
-      page: {
-        title: 'PageExt · Whse. Shipment (7335)',
-        badge: 'Editable',
-        group: 'Shipping',
-        changes: ['+ addafter("Shipping Agent"): Seal No.'],
-      },
-    },
-    {
-      id: 'posted_shpt',
-      title: 'Posted Whse. Shipment Header',
-      subtitle: 'Posted document (audit)',
-      role: 'Posted',
-      color: 'emerald',
-      table: {
-        title: 'TableExt · Posted Shpt. Hdr (7322)',
-        badge: '+1 field',
-        fields: [
-          { name: 'No.', meta: 'PK · Code[20]', isNew: false },
-          { name: 'Seal No.', meta: 'Code[30]', isNew: true },
-        ],
-      },
-      page: {
-        title: 'PageExt · Posted Whse. Shpt (7340)',
-        badge: 'Read-only',
-        group: 'Shipping',
-        changes: ['+ Editable = false · Seal No.'],
-      },
-    },
-  ],
-}
-
 const FLOWS = [
   {
     id: 'validate',
     tabLabel: 'Flow A · Validate Before Post',
     description: 'Ensure Seal No. is populated before Codeunit 5763 inserts the posted shipment header.',
     participants: [
-      { id: 'page', name: 'Whse. Shipment', sub: 'Page 7335' },
-      { id: 'cu5763', name: 'Whse.-Post Shipment', sub: 'Codeunit 5763' },
-      { id: 'sub', name: 'WhseShpt EventSub', sub: 'Custom Codeunit' },
-      { id: 'loc', name: 'Location', sub: 'Table 14' },
+      { id: 'page', name: 'Whse. Shipment', sub: 'Page 7335', kind: 'std_page' },
+      { id: 'cu5763', name: 'Whse.-Post Shipment', sub: 'Codeunit 5763', kind: 'std_codeunit' },
+      { id: 'sub', name: 'WhseShpt EventSub', sub: 'Custom Codeunit', kind: 'custom_codeunit' },
     ],
     messages: [
       {
@@ -128,7 +317,7 @@ const FLOWS = [
         to: 1,
         label: 'Post (Ship / Ship & Invoice)',
         fnId: 'postTrigger',
-        kind: 'event',
+        kind: 'std',
         note: 'Triggered from the Post action on the page.',
       },
       {
@@ -151,16 +340,6 @@ const FLOWS = [
         kind: 'new',
         note: 'Blocks posting when empty and location enforces seal check.',
       },
-      {
-        id: 'callIsSealEnabled',
-        step: '3.1',
-        from: 2,
-        to: 3,
-        label: 'IsSealCheckEnabled(LocationCode)',
-        fnId: 'isSealCheckEnabled',
-        kind: 'helper',
-        note: 'Reads location flag using SetLoadFields + Get().',
-      },
     ],
   },
   {
@@ -168,9 +347,8 @@ const FLOWS = [
     tabLabel: 'Flow B · Copy to Posted Header',
     description: 'Copy Seal No. from Warehouse Shipment Header to Posted Whse. Shipment Header before Insert.',
     participants: [
-      { id: 'cu5763', name: 'Whse.-Post Shipment', sub: 'Codeunit 5763' },
-      { id: 'sub', name: 'WhseShpt EventSub', sub: 'Custom Codeunit' },
-      { id: 'posted', name: 'Posted Whse. Shpt.', sub: 'Table 7322' },
+      { id: 'cu5763', name: 'Whse.-Post Shipment', sub: 'Codeunit 5763', kind: 'std_codeunit' },
+      { id: 'sub', name: 'WhseShpt EventSub', sub: 'Custom Codeunit', kind: 'custom_codeunit' },
     ],
     messages: [
       {
@@ -187,21 +365,11 @@ const FLOWS = [
         id: 'callCopyFields',
         step: '2',
         from: 1,
-        to: 2,
+        to: 1,
         label: 'CopyCustomFieldsToPosted(Src, var Dst)',
         fnId: 'copyCustomFields',
         kind: 'new',
         note: 'Assigns custom field only; no Modify/Insert call.',
-      },
-      {
-        id: 'doInsert',
-        step: '3',
-        from: 0,
-        to: 2,
-        label: 'PostedWhseShptHeader.Insert(true)',
-        fnId: 'postedInsert',
-        kind: 'helper',
-        note: 'Standard BC inserts the record inside the original transaction.',
       },
     ],
   },
@@ -213,7 +381,7 @@ const FUNCTIONS = {
     purpose: 'Start Warehouse Shipment posting routine',
     object: 'Page 7335 · Warehouse Shipment',
     badge: 'Base App',
-    kind: 'event',
+    kind: 'std',
     summary: 'The Post action on Warehouse Shipment invokes Codeunit 5763 ("Whse.-Post Shipment").',
     inputs: [
       { name: 'Rec', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Current open document' },
@@ -423,7 +591,7 @@ const FUNCTIONS = {
     purpose: 'Save posted document to database',
     object: 'Codeunit 5763 → Table 7322',
     badge: 'Base App',
-    kind: 'helper',
+    kind: 'std',
     summary: 'Microsoft Base Application inserts the Posted Whse. Shipment Header row.',
     inputs: [
       { name: 'RunTrigger', type: 'Boolean (true)', isVar: false, note: 'Executes standard OnInsert trigger' },
@@ -550,8 +718,8 @@ const FUNCTIONS = {
 
 const DEFAULT_BUNDLE = Object.freeze({
   task: TASK,
+  step1_scope: STEP1_SCOPE,
   step1_business: STEP1_BUSINESS,
-  step1b_schema: STEP1B_SCHEMA,
   step2_4_5_flows: { flows: FLOWS, functions: FUNCTIONS },
 })
 
