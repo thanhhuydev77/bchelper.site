@@ -106,8 +106,8 @@ export function useAlReviewStore () {
   function getCurrentBundle () {
     return {
       task: state.task,
-      step1_scope: state.scope,
       step1_business: state.business,
+      step1_scope: state.scope,
       step2_4_5_flows: { flows: state.flows, functions: state.functions },
     }
   }

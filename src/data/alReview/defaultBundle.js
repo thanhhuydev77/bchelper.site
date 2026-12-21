@@ -3,9 +3,9 @@
  *
  * Shape (4 top-level keys, any subset can be imported):
  *  - task             → banner metadata
- *  - step1_scope      → scope mindmap (touched Table / Page / Event / Codeunit / Permission)
- *  - step1_business   → business flowchart (nodes / edges)
- *  - step2_4_5_flows  → sequence flows + function catalog (I/O + code flow graph)
+ *  - step1_business   → Step 1: business flowchart (nodes / edges)
+ *  - step1_scope      → Step 2: scope mindmap (Table / Page / Event / Codeunit / Permission + codeChanges)
+ *  - step2_4_5_flows  → Step 3–5: main-flow sequence diagrams + function catalog (I/O + code flow graph)
  *
  * Never mutate these constants directly: use createDefaultBundle() to get a fresh copy.
  */
@@ -312,7 +312,6 @@ const FLOWS = [
     messages: [
       {
         id: 'onBeforeInsertValidate',
-        step: '1',
         from: 0,
         to: 1,
         label: 'Post (Ship / Ship & Invoice)',
@@ -322,7 +321,6 @@ const FLOWS = [
       },
       {
         id: 'subEventValidate',
-        step: '2',
         from: 1,
         to: 2,
         label: 'OnBeforePostedWhseShptHeaderInsert',
@@ -332,7 +330,6 @@ const FLOWS = [
       },
       {
         id: 'callValidateSeal',
-        step: '3',
         from: 2,
         to: 2,
         label: 'ValidateSealNo(WhseShptHeader)',
@@ -353,7 +350,6 @@ const FLOWS = [
     messages: [
       {
         id: 'subEventCopy',
-        step: '1',
         from: 0,
         to: 1,
         label: 'OnBeforePostedWhseShptHeaderInsert',
@@ -363,7 +359,6 @@ const FLOWS = [
       },
       {
         id: 'callCopyFields',
-        step: '2',
         from: 1,
         to: 1,
         label: 'CopyCustomFieldsToPosted(Src, var Dst)',
@@ -379,17 +374,13 @@ const FUNCTIONS = {
   postTrigger: {
     name: 'PostActionOnPage()',
     purpose: 'Start Warehouse Shipment posting routine',
-    object: 'Page 7335 · Warehouse Shipment',
-    badge: 'Base App',
     kind: 'std',
-    summary: 'The Post action on Warehouse Shipment invokes Codeunit 5763 ("Whse.-Post Shipment").',
     inputs: [
       { name: 'Rec', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Current open document' },
     ],
     outputs: [
       { name: 'Execution', type: 'Run CU 5763', note: 'Calls WhsePostShipment.Run(Rec)' },
     ],
-    sideEffects: ['Starts standard BC posting transaction'],
     cfg: [
       { type: 'start', text: 'User clicks Post (Ship / Ship & Invoice)' },
       { type: 'process', text: 'Call WhsePostShipment.Run(Rec)', fnId: 'subEntryValidate' },
@@ -400,10 +391,7 @@ const FUNCTIONS = {
   subEntryValidate: {
     name: 'OnBeforePostedWhseShptHeaderInsert',
     purpose: 'Validate & copy fields before inserting Posted Header',
-    object: 'Custom Codeunit · WhseShpt EventSub',
-    badge: 'Event Subscriber',
     kind: 'event',
-    summary: 'Entry point subscribed to the standard Codeunit 5763 event to run validation and field copy.',
     inputs: [
       { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Target record before Insert' },
       { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Read-only source record' },
@@ -411,7 +399,6 @@ const FUNCTIONS = {
     outputs: [
       { name: 'Error / Proceed', type: 'Void', note: 'Blocks posting if ValidateSealNo throws' },
     ],
-    sideEffects: ['No Commit()', 'On Error, BC rolls back the entire transaction'],
     cfg: [
       { type: 'start', text: 'OnBeforePostedWhseShptHeaderInsert' },
       { type: 'process', text: 'ValidateSealNo(WhseShptHeader)', fnId: 'validateSealNo' },
@@ -432,10 +419,7 @@ const FUNCTIONS = {
   subEntryCopy: {
     name: 'OnBeforePostedWhseShptHeaderInsert',
     purpose: 'Assign custom fields before Posted Header Insert',
-    object: 'Custom Codeunit · WhseShpt EventSub',
-    badge: 'Event Subscriber',
     kind: 'event',
-    summary: 'Standard event raised right before Insert so custom fields are saved within the same transaction.',
     inputs: [
       { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Mutates custom fields in memory' },
       { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Read-only source' },
@@ -443,7 +427,6 @@ const FUNCTIONS = {
     outputs: [
       { name: 'PostedWhseShptHeader', type: 'var mutated', note: 'Seal No. populated before Insert' },
     ],
-    sideEffects: ['Does not call Insert()/Modify() manually'],
     cfg: [
       { type: 'start', text: 'Receive var PostedWhseShptHeader from CU 5763' },
       { type: 'process', text: 'Call CopyCustomFieldsToPosted(...)', fnId: 'copyCustomFields' },
@@ -454,17 +437,13 @@ const FUNCTIONS = {
   validateSealNo: {
     name: 'ValidateSealNo',
     purpose: 'Block posting if Seal No. is required but missing',
-    object: 'Custom Codeunit · WhseShpt EventSub',
-    badge: 'New Procedure',
     kind: 'new',
-    summary: 'Checks whether the location enforces seal tracking; if enabled, Seal No. must be non-empty.',
     inputs: [
       { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Passed by value to preserve filters/state' },
     ],
     outputs: [
       { name: 'Void / Error', type: 'Validation', note: 'Throws Error if Seal No. is blank' },
     ],
-    sideEffects: ['No database writes', 'No Commit()'],
     cfg: [
       { type: 'start', text: 'Start ValidateSealNo(WhseShptHeader)' },
       {
@@ -503,17 +482,13 @@ const FUNCTIONS = {
   isSealCheckEnabled: {
     name: 'IsSealCheckEnabled',
     purpose: 'Check if location enables seal tracking',
-    object: 'Custom Codeunit · Setup Helper',
-    badge: 'Existing Helper',
     kind: 'helper',
-    summary: 'Reusable helper loading only a single boolean column from Location for minimal SQL overhead.',
     inputs: [
       { name: 'LocationCode', type: 'Code[10]', isVar: false, note: 'Location code from shipment header' },
     ],
     outputs: [
       { name: 'Return', type: 'Boolean', note: 'true when Require Seal Check is enabled' },
     ],
-    sideEffects: ['Reads Table 14 (Location) using SetLoadFields'],
     cfg: [
       { type: 'start', text: 'Start IsSealCheckEnabled(LocationCode)' },
       {
@@ -560,10 +535,7 @@ const FUNCTIONS = {
   copyCustomFields: {
     name: 'CopyCustomFieldsToPosted',
     purpose: 'Copy Seal No. to Posted Header',
-    object: 'Custom Codeunit · WhseShpt EventSub',
-    badge: 'New Procedure',
     kind: 'new',
-    summary: 'Copies Seal No. from source header to posted target header right before Insert.',
     inputs: [
       { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Source record (read-only)' },
       { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Target record (mutated)' },
@@ -571,7 +543,6 @@ const FUNCTIONS = {
     outputs: [
       { name: 'PostedWhseShptHeader."Seal No."', type: 'Code[30]', note: 'Assigned from source' },
     ],
-    sideEffects: ['In-memory var assignment — NO Modify()/Insert()'],
     cfg: [
       { type: 'start', text: 'Start CopyCustomFieldsToPosted(Src, var Dst)' },
       { type: 'process', text: 'Dst."Seal No." := Src."Seal No."' },
@@ -586,45 +557,16 @@ const FUNCTIONS = {
       'end;',
     ].join('\n'),
   },
-  postedInsert: {
-    name: 'PostedWhseShptHeader.Insert(true)',
-    purpose: 'Save posted document to database',
-    object: 'Codeunit 5763 → Table 7322',
-    badge: 'Base App',
-    kind: 'std',
-    summary: 'Microsoft Base Application inserts the Posted Whse. Shipment Header row.',
-    inputs: [
-      { name: 'RunTrigger', type: 'Boolean (true)', isVar: false, note: 'Executes standard OnInsert trigger' },
-    ],
-    outputs: [
-      { name: 'DB Record', type: 'Inserted Row', note: 'Stores standard + custom fields' },
-    ],
-    sideEffects: ['Writes to Table 7322 inside posting transaction'],
-    cfg: [
-      { type: 'start', text: 'Receive PostedWhseShptHeader with Seal No.' },
-      { type: 'process', text: 'Execute Insert(true) in transaction', fnId: 'stdOnInsertTrigger' },
-      { type: 'end', text: 'Posted Header saved' },
-    ],
-    alCode: [
-      '// Base Application - Codeunit 5763',
-      'OnBeforePostedWhseShptHeaderInsert(PostedWhseShptHeader, WhseShptHeader);',
-      'PostedWhseShptHeader.Insert(true);',
-    ].join('\n'),
-  },
   stdTestField: {
     name: 'Record.TestField("Seal No.")',
     purpose: 'Throw standard error if Seal No. is blank',
-    object: 'AL Built-in Method · System',
-    badge: 'AL Built-in',
     kind: 'std',
-    summary: 'Built-in AL assertion: verifies the field is non-empty/non-zero; otherwise throws a runtime Error and rolls back.',
     inputs: [
       { name: 'Field', type: 'Code[30] ("Seal No.")', isVar: false, note: 'Field on Warehouse Shipment Header' },
     ],
     outputs: [
       { name: 'Void / Error', type: 'Assertion', note: 'Throws standard error if blank' },
     ],
-    sideEffects: ['Rolls back active posting transaction on failure'],
     cfg: [
       { type: 'start', text: 'TestField("Seal No.")' },
       {
@@ -644,17 +586,13 @@ const FUNCTIONS = {
   stdSetLoadFields: {
     name: 'Location.SetLoadFields(...)',
     purpose: 'Load only Require Seal Check from SQL',
-    object: 'AL Built-in Method · System',
-    badge: 'AL Built-in',
     kind: 'std',
-    summary: 'Optimizes the SQL SELECT statement to fetch only "Require Seal Check" instead of all columns.',
     inputs: [
       { name: 'FieldList', type: '"Require Seal Check"', isVar: false, note: 'Minimal column list' },
     ],
     outputs: [
       { name: 'Query Hint', type: 'Void', note: 'Applied to the next Get/Find call' },
     ],
-    sideEffects: ['No immediate DB query; hints next read'],
     cfg: [
       { type: 'start', text: 'SetLoadFields("Require Seal Check")' },
       { type: 'process', text: 'Mark minimal column list' },
@@ -665,17 +603,13 @@ const FUNCTIONS = {
   stdRecordGet: {
     name: 'Location.Get(LocationCode)',
     purpose: 'Fetch Location record by Primary Key',
-    object: 'AL Built-in Method · System',
-    badge: 'AL Built-in',
     kind: 'std',
-    summary: 'Retrieves a single record by Primary Key (Code). Wrapped in if so it returns Boolean instead of throwing.',
     inputs: [
       { name: 'LocationCode', type: 'Code[10]', isVar: false, note: 'Primary Key for Location (Table 14)' },
     ],
     outputs: [
       { name: 'Return', type: 'Boolean', note: 'true if record exists' },
     ],
-    sideEffects: ['Executes 1 SELECT ... WHERE Code = @LocationCode'],
     cfg: [
       { type: 'start', text: 'Location.Get(LocationCode)' },
       {
@@ -693,33 +627,12 @@ const FUNCTIONS = {
     ],
     alCode: '// AL Built-in\nif Location.Get(LocationCode) then\n    exit(Location."Require Seal Check");',
   },
-  stdOnInsertTrigger: {
-    name: 'Table 7322 · OnInsert()',
-    purpose: 'Run standard logic on Posted Header insert',
-    object: 'Base App · Posted Whse. Shipment Header',
-    badge: 'AL Built-in',
-    kind: 'std',
-    summary: 'Standard table trigger executed when Insert(true) runs on Posted Whse. Shipment Header.',
-    inputs: [
-      { name: 'Rec', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Record containing Seal No.' },
-    ],
-    outputs: [
-      { name: 'Row Saved', type: 'DB Commit (deferred)', note: 'Shares transaction with Codeunit 5763' },
-    ],
-    sideEffects: ['Inserts row into Table 7322'],
-    cfg: [
-      { type: 'start', text: 'Trigger OnInsert()' },
-      { type: 'process', text: 'Run Microsoft standard logic' },
-      { type: 'end', text: 'Insert complete' },
-    ],
-    alCode: '// Base App Trigger\n// Invoked by PostedWhseShptHeader.Insert(true);',
-  },
 }
 
 const DEFAULT_BUNDLE = Object.freeze({
   task: TASK,
-  step1_scope: STEP1_SCOPE,
   step1_business: STEP1_BUSINESS,
+  step1_scope: STEP1_SCOPE,
   step2_4_5_flows: { flows: FLOWS, functions: FUNCTIONS },
 })
 

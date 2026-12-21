@@ -23,15 +23,15 @@ It reviews an AL change in 5 steps: 1 business flow · 2 scope mindmap · 3 sequ
 | --- | --- |
 | `ReviewSection` | Card shell for every step (badge, title, actions, collapse) |
 | `TaskBanner` | Task title/metadata and the review checklist |
-| `MermaidDiagram` | Shared Mermaid SVG renderer (lazy-load, theme-aware) |
-| `BusinessFlowDiagram` | Step 1: business flowchart rendered with Mermaid |
-| `ScopeMindmapDiagram` | Step 2: scope mindmap rendered with Mermaid (object names only, rich category hover, click for code changes) |
+| `MermaidDiagram` | Shared Mermaid SVG renderer (lazy-load, theme-aware, zoom `50%–250%`, `Ctrl/Cmd + scroll`, drag-to-pan) |
+| `BusinessFlowDiagram` | Step 1: business flowchart rendered with Mermaid (auto-collapses when `1. Business` is ticked) |
+| `ScopeMindmapDiagram` | Step 2: scope mindmap showing object names colored by status (`added`/`modified`/`deleted`), auto-collapses when `2. Scope` is ticked, click for code changes |
 | `ScopeCodeDrawer` | Slide-over showing related AL code changes / diff when clicking a scope node |
-| `SequenceDiagram` | Step 3: sequence diagram rendered with Mermaid |
+| `SequenceDiagram` | Step 3: main-flow sequence diagram (Page/Codeunit level, muted standard columns/steps, no `Step N:` prefix) |
 | `KindLegend` | Color legend for function kinds |
-| `FnTooltip` | Floating preview (scope object details, notes, Step 4 I/O), rendered once per page |
-| `InspectorDrawer` | Slide-over with the call path, Step 4 and Step 5 |
-| `IoContract` | Step 4: inputs, outputs, side-effects |
+| `FnTooltip` | Floating preview (scope object details with only changed PK/Page sections, notes, Step 4 I/O without side-effects), rendered once per page |
+| `InspectorDrawer` | Full-size detail modal with compact `Call path` bar showing Code Flow (left), Input/Output (top-right), and AL Code (bottom-right) simultaneously |
+| `IoContract` | Step 4: inputs, outputs, and conditional red `Commit()` warning |
 | `CodeFlowNodes` | Step 5: control-flow graph (`fn.cfg`) rendered with Mermaid |
 | `AlCodeBlock` | Highlighted AL snippet with copy |
 | `ImportBundleDialog` | Import / export the JSON bundle |
