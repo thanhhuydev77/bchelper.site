@@ -1,19 +1,41 @@
 /**
  * Default sample review bundle for the AL Task Review Studio.
  *
- * Shape (4 top-level keys, any subset can be imported):
- *  - task             → banner metadata
+ * Shape (4 top-level keys, order matches the UI):
+ *  - task             → banner metadata + stable `taskId` and `revision`
  *  - step1_business   → Step 1: business flowchart (nodes / edges)
  *  - step1_scope      → Step 2: scope mindmap (Table / Page / Event / Codeunit / Permission + codeChanges)
- *  - step2_4_5_flows  → Step 3–5: main-flow sequence diagrams + function catalog (I/O + code flow graph)
+ *  - step2_4_5_flows  → Steps 3–5: main-flow sequence diagram + function catalog (I/O + code flow graph)
  *
  * Never mutate these constants directly: use createDefaultBundle() to get a fresh copy.
  */
 
 const TASK = {
+  taskId: 'BC-WHSE-SEAL-001',
+  revision: 'sample-v1',
   badge: 'Sample AL Task',
   meta: 'Codeunit 5763 · Table 7320 → 7322',
   title: 'Require Seal No. when posting Warehouse Shipment & copy to Posted Header',
+}
+
+const STEP1_BUSINESS = {
+  title: 'Business Flow',
+  subtitle: 'Confirm acceptance criteria before inspecting technical details',
+  diagramType: 'Flowchart',
+  nodes: [
+    { id: 'start', type: 'start', label: 'Warehouse user clicks Post', sub: 'Warehouse Shipment' },
+    { id: 'c1', type: 'decision', label: 'Location requires seal check?', sub: 'Location."Require Seal Check"' },
+    { id: 'c2', type: 'decision', label: 'Seal No. entered?', sub: 'Warehouse Shipment Header."Seal No."' },
+    { id: 'err', type: 'error', label: 'Error & Block Posting', sub: 'Transaction rolled back; no Posted Header created' },
+    { id: 'posted', type: 'success', label: 'Posted shipment created with source Seal No.', sub: 'Posted Whse. Shipment Header (7322)' },
+  ],
+  edges: [
+    { from: 'start', to: 'c1' },
+    { from: 'c1', to: 'posted', label: 'No (Seal No. optional)', style: 'success' },
+    { from: 'c1', to: 'c2', label: 'Yes' },
+    { from: 'c2', to: 'err', label: 'Missing', style: 'error' },
+    { from: 'c2', to: 'posted', label: 'Present', style: 'success' },
+  ],
 }
 
 const STEP1_SCOPE = {
@@ -28,6 +50,7 @@ const STEP1_SCOPE = {
           name: 'Location (14)',
           status: 'modified',
           file: 'src/tableext/LocationExt.TableExt.al',
+          summary: 'TableExtension 50100 "Seal Location Ext" extends Location.',
           fields: [
             { name: 'Require Seal Check', dataType: 'Boolean', isNew: true },
           ],
@@ -49,6 +72,7 @@ const STEP1_SCOPE = {
           name: 'Whse. Shpt. Hdr (7320)',
           status: 'modified',
           file: 'src/tableext/WhseShptHeaderExt.TableExt.al',
+          summary: 'TableExtension 50101 "Seal Whse. Shpt. Hdr Ext" extends "Warehouse Shipment Header".',
           fields: [
             { name: 'Seal No.', dataType: 'Code[30]', isNew: true },
           ],
@@ -70,6 +94,7 @@ const STEP1_SCOPE = {
           name: 'Posted Shpt. Hdr (7322)',
           status: 'modified',
           file: 'src/tableext/PostedWhseShptHdrExt.TableExt.al',
+          summary: 'TableExtension 50102 "Seal Posted Whse. Shpt Ext" extends "Posted Whse. Shipment Header".',
           fields: [
             { name: 'Seal No.', dataType: 'Code[30]', isNew: true },
           ],
@@ -97,6 +122,7 @@ const STEP1_SCOPE = {
           name: 'Location Card (5703)',
           status: 'modified',
           file: 'src/pageext/LocationCardExt.PageExt.al',
+          summary: 'PageExtension 50100 "Seal Location Card Ext" extends "Location Card".',
           fields: [
             { name: 'Require Seal Check', change: 'addlast(Warehouse)', isNew: true },
           ],
@@ -121,6 +147,7 @@ const STEP1_SCOPE = {
           name: 'Whse. Shipment (7335)',
           status: 'modified',
           file: 'src/pageext/WhseShipmentExt.PageExt.al',
+          summary: 'PageExtension 50101 "Seal Whse. Shipment Ext" extends "Warehouse Shipment".',
           fields: [
             { name: 'Seal No.', change: 'addafter("Shipping Agent")', isNew: true },
           ],
@@ -145,6 +172,7 @@ const STEP1_SCOPE = {
           name: 'Posted Whse. Shpt (7340)',
           status: 'modified',
           file: 'src/pageext/PostedWhseShptExt.PageExt.al',
+          summary: 'PageExtension 50102 "Seal Posted Whse. Shpt Ext" extends "Posted Whse. Shipment".',
           fields: [
             { name: 'Seal No.', change: 'addlast(Shipping) · Editable = false', isNew: true },
           ],
@@ -171,11 +199,11 @@ const STEP1_SCOPE = {
       type: 'event',
       items: [
         {
-          name: 'Whse.-Post Shipment (5763)',
-          status: 'modified',
+          name: 'HandleBeforePostedWhseShptHeaderInsert',
+          status: 'added',
           file: 'src/codeunit/WhseShptEventSub.Codeunit.al',
           eventName: 'OnBeforePostedWhseShptHeaderInsert',
-          summary: 'Subscribe để kiểm tra Seal No. bắt buộc và copy sang Posted Whse. Shipment Header trước khi Insert.',
+          summary: 'Publisher: Codeunit 5763 ("Whse.-Post Shipment"). Validates Seal No. and copies to var PostedWhseShptHeader before Base App Insert.',
           codeChanges: [
             '@@ -1,4 +1,9 @@',
             '+[EventSubscriber(ObjectType::Codeunit, Codeunit::"Whse.-Post Shipment", \'OnBeforePostedWhseShptHeaderInsert\', \'\', false, false)]',
@@ -197,7 +225,7 @@ const STEP1_SCOPE = {
           name: 'WhseShpt EventSub',
           status: 'added',
           file: 'src/codeunit/WhseShptEventSub.Codeunit.al',
-          summary: 'Codeunit mới lắng nghe event trên CU 5763, gọi ValidateSealNo và CopyCustomFieldsToPosted (không Commit).',
+          summary: 'Codeunit 50100: listens to CU 5763 OnBeforePostedWhseShptHeaderInsert, calls ValidateSealNo and CopyCustomFieldsToPosted (no Commit).',
           codeChanges: [
             '+codeunit 50100 "WhseShpt EventSub"',
             '+{',
@@ -224,7 +252,7 @@ const STEP1_SCOPE = {
           name: 'Setup Helper',
           status: 'modified',
           file: 'src/codeunit/SetupHelper.Codeunit.al',
-          summary: 'Cung cấp helper IsSealCheckEnabled đọc cờ Require Seal Check từ Location bằng SetLoadFields + Get.',
+          summary: 'Codeunit 50101: exposes IsSealCheckEnabled reading Location."Require Seal Check" via SetLoadFields + Get.',
           codeChanges: [
             '@@ -10,4 +10,16 @@ codeunit 50101 "Setup Helper"',
             '+    procedure IsSealCheckEnabled(LocationCode: Code[10]): Boolean',
@@ -251,7 +279,7 @@ const STEP1_SCOPE = {
           name: 'WhseShpt Seal PermSet',
           status: 'added',
           file: 'src/permissions/WhseShptSeal.PermissionSet.al',
-          summary: 'Cấp quyền Execute cho Codeunit mới và kế thừa quyền đọc/ghi field extension trên Table 14, 7320, 7322.',
+          summary: 'PermissionSet 50100: grants Execute on Codeunit 50100 and read/modify rights for affected Warehouse tables.',
           changes: [
             'X Codeunit "WhseShpt EventSub"',
             'R TableData Location',
@@ -277,56 +305,34 @@ const STEP1_SCOPE = {
   ],
 }
 
-const STEP1_BUSINESS = {
-  title: 'Business Flow',
-  subtitle: 'Confirm the operational goal before inspecting technical details',
-  diagramType: 'Flowchart',
-  nodes: [
-    { id: 'start', type: 'start', label: 'Warehouse user clicks Post', sub: 'Warehouse Shipment' },
-    { id: 'c1', type: 'decision', label: 'Seal check required?' },
-    { id: 'c2', type: 'decision', label: 'Seal No. entered?' },
-    { id: 'err', type: 'error', label: 'Error & Block Post', sub: '(Transaction rollback)' },
-    { id: 'post', type: 'success', label: 'Post succeeded' },
-    { id: 'saved', type: 'success', label: 'Save Seal No.', sub: 'Posted Header' },
-  ],
-  edges: [
-    { from: 'start', to: 'c1' },
-    { from: 'c1', to: 'post', label: 'No (skip check)', style: 'success', route: 'top' },
-    { from: 'c1', to: 'c2', label: 'Yes' },
-    { from: 'c2', to: 'err', label: 'Missing', style: 'error' },
-    { from: 'c2', to: 'post', label: 'Yes', style: 'success' },
-    { from: 'post', to: 'saved', style: 'success' },
-  ],
-}
-
 const FLOWS = [
   {
-    id: 'validate',
-    tabLabel: 'Flow A · Validate Before Post',
-    description: 'Ensure Seal No. is populated before Codeunit 5763 inserts the posted shipment header.',
+    id: 'post_whse_shpt',
+    tabLabel: 'Post Warehouse Shipment',
+    description: 'Validate Seal No. and copy to var PostedWhseShptHeader in memory inside the same CU 5763 subscriber before Base App inserts.',
     participants: [
       { id: 'page', name: 'Whse. Shipment', sub: 'Page 7335', kind: 'std_page' },
       { id: 'cu5763', name: 'Whse.-Post Shipment', sub: 'Codeunit 5763', kind: 'std_codeunit' },
-      { id: 'sub', name: 'WhseShpt EventSub', sub: 'Custom Codeunit', kind: 'custom_codeunit' },
+      { id: 'sub', name: 'WhseShpt EventSub', sub: 'Codeunit 50100', kind: 'custom_codeunit' },
     ],
     messages: [
       {
-        id: 'onBeforeInsertValidate',
+        id: 'postAction',
         from: 0,
         to: 1,
-        label: 'Post (Ship / Ship & Invoice)',
+        label: 'Post Warehouse Shipment',
         fnId: 'postTrigger',
         kind: 'std',
-        note: 'Triggered from the Post action on the page.',
+        note: 'Base App posting entry. Verify exact call path in target BC symbols (CU 5763 TableNo is Warehouse Shipment Line).',
       },
       {
-        id: 'subEventValidate',
+        id: 'eventSub',
         from: 1,
         to: 2,
         label: 'OnBeforePostedWhseShptHeaderInsert',
-        fnId: 'subEntryValidate',
+        fnId: 'handleBeforePostedInsert',
         kind: 'event',
-        note: 'Standard Microsoft event hook on CU 5763.',
+        note: 'CU 5763 event hook: validates Seal No. first, then copies to var PostedWhseShptHeader if valid.',
       },
       {
         id: 'callValidateSeal',
@@ -335,36 +341,25 @@ const FLOWS = [
         label: 'ValidateSealNo(WhseShptHeader)',
         fnId: 'validateSealNo',
         kind: 'new',
-        note: 'Blocks posting when empty and location enforces seal check.',
-      },
-    ],
-  },
-  {
-    id: 'copy',
-    tabLabel: 'Flow B · Copy to Posted Header',
-    description: 'Copy Seal No. from Warehouse Shipment Header to Posted Whse. Shipment Header before Insert.',
-    participants: [
-      { id: 'cu5763', name: 'Whse.-Post Shipment', sub: 'Codeunit 5763', kind: 'std_codeunit' },
-      { id: 'sub', name: 'WhseShpt EventSub', sub: 'Custom Codeunit', kind: 'custom_codeunit' },
-    ],
-    messages: [
-      {
-        id: 'subEventCopy',
-        from: 0,
-        to: 1,
-        label: 'OnBeforePostedWhseShptHeaderInsert',
-        fnId: 'subEntryCopy',
-        kind: 'event',
-        note: 'Passes var PostedWhseShptHeader for field assignment.',
+        note: 'Blocks posting and rolls back if Location requires seal check and Seal No. is blank.',
       },
       {
         id: 'callCopyFields',
-        from: 1,
-        to: 1,
+        from: 2,
+        to: 2,
         label: 'CopyCustomFieldsToPosted(Src, var Dst)',
         fnId: 'copyCustomFields',
         kind: 'new',
-        note: 'Assigns custom field only; no Modify/Insert call.',
+        note: 'Runs only after validation passes; mutates var PostedWhseShptHeader in memory (no Insert/Modify).',
+      },
+      {
+        id: 'baseInsert',
+        from: 1,
+        to: 1,
+        label: 'Base App inserts Posted Whse. Shpt. Header',
+        fnId: 'baseAppInsert',
+        kind: 'std',
+        note: 'Standard CU 5763 writes Table 7322 inside the original posting transaction.',
       },
     ],
   },
@@ -372,38 +367,39 @@ const FLOWS = [
 
 const FUNCTIONS = {
   postTrigger: {
-    name: 'PostActionOnPage()',
-    purpose: 'Start Warehouse Shipment posting routine',
+    name: 'Post Warehouse Shipment (Base App)',
+    purpose: 'Invoke standard Warehouse Shipment posting routine',
     kind: 'std',
     inputs: [
-      { name: 'Rec', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Current open document' },
+      { name: 'WhseShptLine', type: 'Record "Warehouse Shipment Line"', isVar: false, note: 'CU 5763 TableNo is Warehouse Shipment Line' },
     ],
     outputs: [
-      { name: 'Execution', type: 'Run CU 5763', note: 'Calls WhsePostShipment.Run(Rec)' },
+      { name: 'Posting Flow', type: 'Base App CU 5763', note: 'Verify exact entry call against target BC symbols' },
     ],
     cfg: [
       { type: 'start', text: 'User clicks Post (Ship / Ship & Invoice)' },
-      { type: 'process', text: 'Call WhsePostShipment.Run(Rec)', fnId: 'subEntryValidate' },
-      { type: 'end', text: 'Control passes to Codeunit 5763' },
+      { type: 'process', text: 'Base App invokes posting pipeline (CU 5763)', fnId: 'handleBeforePostedInsert' },
+      { type: 'end', text: 'Posting transaction managed by Base App' },
     ],
-    alCode: '// Base Application - Page 7335\nWhsePostShipment.Run(Rec);',
+    alCode: '// Base Application - Page 7335 → Codeunit 5763 ("Whse.-Post Shipment")\n// CU 5763 TableNo is "Warehouse Shipment Line".\n// Verify exact invocation signature against target BC symbols.',
   },
-  subEntryValidate: {
-    name: 'OnBeforePostedWhseShptHeaderInsert',
-    purpose: 'Validate & copy fields before inserting Posted Header',
+  handleBeforePostedInsert: {
+    name: 'HandleBeforePostedWhseShptHeaderInsert',
+    purpose: 'Validate & copy Seal No. before Posted Header Insert',
     kind: 'event',
     inputs: [
-      { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Target record before Insert' },
-      { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Read-only source record' },
+      { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Target record mutated in memory before Insert' },
+      { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Read-only source header' },
     ],
     outputs: [
-      { name: 'Error / Proceed', type: 'Void', note: 'Blocks posting if ValidateSealNo throws' },
+      { name: 'PostedWhseShptHeader."Seal No."', type: 'Code[30] (var mutated)', note: 'Populated in memory before Base App Insert' },
+      { name: 'Validation Error', type: 'Error / Rollback', note: 'Blocks posting if ValidateSealNo throws' },
     ],
     cfg: [
       { type: 'start', text: 'OnBeforePostedWhseShptHeaderInsert' },
       { type: 'process', text: 'ValidateSealNo(WhseShptHeader)', fnId: 'validateSealNo' },
       { type: 'process', text: 'CopyCustomFieldsToPosted(WhseShptHeader, PostedWhseShptHeader)', fnId: 'copyCustomFields' },
-      { type: 'end', text: 'Return control to CU 5763 for Insert' },
+      { type: 'end', text: 'Return control to CU 5763 for Base App Insert' },
     ],
     alCode: [
       '[EventSubscriber(ObjectType::Codeunit, Codeunit::"Whse.-Post Shipment", \'OnBeforePostedWhseShptHeaderInsert\', \'\', false, false)]',
@@ -416,24 +412,6 @@ const FUNCTIONS = {
       'end;',
     ].join('\n'),
   },
-  subEntryCopy: {
-    name: 'OnBeforePostedWhseShptHeaderInsert',
-    purpose: 'Assign custom fields before Posted Header Insert',
-    kind: 'event',
-    inputs: [
-      { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Mutates custom fields in memory' },
-      { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Read-only source' },
-    ],
-    outputs: [
-      { name: 'PostedWhseShptHeader', type: 'var mutated', note: 'Seal No. populated before Insert' },
-    ],
-    cfg: [
-      { type: 'start', text: 'Receive var PostedWhseShptHeader from CU 5763' },
-      { type: 'process', text: 'Call CopyCustomFieldsToPosted(...)', fnId: 'copyCustomFields' },
-      { type: 'end', text: 'Return so CU 5763 executes Insert(true)' },
-    ],
-    alCode: 'CopyCustomFieldsToPosted(WhseShptHeader, PostedWhseShptHeader);',
-  },
   validateSealNo: {
     name: 'ValidateSealNo',
     purpose: 'Block posting if Seal No. is required but missing',
@@ -442,7 +420,7 @@ const FUNCTIONS = {
       { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Passed by value to preserve filters/state' },
     ],
     outputs: [
-      { name: 'Void / Error', type: 'Validation', note: 'Throws Error if Seal No. is blank' },
+      { name: 'Void / Error', type: 'Validation', note: 'Throws Error if Require Seal Check is enabled and Seal No. is blank' },
     ],
     cfg: [
       { type: 'start', text: 'Start ValidateSealNo(WhseShptHeader)' },
@@ -451,28 +429,27 @@ const FUNCTIONS = {
         text: 'Does location require seal check?',
         fnId: 'isSealCheckEnabled',
         noBranch: [
-          { type: 'exit', text: 'Exit (skip check)' },
-          { type: 'end', text: 'End' },
+          { type: 'exit', text: 'Exit (skip seal check)' },
         ],
         yesBranch: [
           {
             type: 'decision',
             text: 'Is Seal No. empty?',
             yesBranch: [
-              { type: 'error', text: 'Error / TestField("Seal No.")', fnId: 'stdTestField' },
-              { type: 'end', text: 'Stop & Rollback' },
+              { type: 'error', text: 'TestField("Seal No.") — Error & Rollback', fnId: 'stdTestField' },
             ],
-            noBranch: [
-              { type: 'end', text: 'Valid' },
-            ],
+            noBranch: [],
           },
         ],
       },
+      { type: 'end', text: 'Valid — continue to copy' },
     ],
     alCode: [
       'local procedure ValidateSealNo(WhseShptHeader: Record "Warehouse Shipment Header")',
+      'var',
+      '    SetupHelper: Codeunit "Setup Helper";',
       'begin',
-      '    if not IsSealCheckEnabled(WhseShptHeader."Location Code") then',
+      '    if not SetupHelper.IsSealCheckEnabled(WhseShptHeader."Location Code") then',
       '        exit;',
       '',
       '    WhseShptHeader.TestField("Seal No.");',
@@ -480,14 +457,14 @@ const FUNCTIONS = {
     ].join('\n'),
   },
   isSealCheckEnabled: {
-    name: 'IsSealCheckEnabled',
+    name: 'SetupHelper.IsSealCheckEnabled',
     purpose: 'Check if location enables seal tracking',
     kind: 'helper',
     inputs: [
       { name: 'LocationCode', type: 'Code[10]', isVar: false, note: 'Location code from shipment header' },
     ],
     outputs: [
-      { name: 'Return', type: 'Boolean', note: 'true when Require Seal Check is enabled' },
+      { name: 'Return', type: 'Boolean', note: 'true when Location."Require Seal Check" is enabled' },
     ],
     cfg: [
       { type: 'start', text: 'Start IsSealCheckEnabled(LocationCode)' },
@@ -496,7 +473,6 @@ const FUNCTIONS = {
         text: 'Is Location Code empty?',
         yesBranch: [
           { type: 'exit', text: 'exit(false)' },
-          { type: 'end', text: 'Return false' },
         ],
         noBranch: [
           { type: 'process', text: 'Location.SetLoadFields("Require Seal Check")', fnId: 'stdSetLoadFields' },
@@ -505,12 +481,10 @@ const FUNCTIONS = {
             text: 'Location found by PK?',
             fnId: 'stdRecordGet',
             yesBranch: [
-              { type: 'exit', text: 'exit(Require Seal Check)' },
-              { type: 'end', text: 'Return flag' },
+              { type: 'exit', text: 'exit(Location."Require Seal Check")' },
             ],
             noBranch: [
               { type: 'exit', text: 'exit(false)' },
-              { type: 'end', text: 'Return false' },
             ],
           },
         ],
@@ -534,19 +508,19 @@ const FUNCTIONS = {
   },
   copyCustomFields: {
     name: 'CopyCustomFieldsToPosted',
-    purpose: 'Copy Seal No. to Posted Header',
+    purpose: 'Copy Seal No. into var Posted Header in memory',
     kind: 'new',
     inputs: [
       { name: 'WhseShptHeader', type: 'Record "Warehouse Shipment Header"', isVar: false, note: 'Source record (read-only)' },
-      { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Target record (mutated)' },
+      { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Target record mutated in memory' },
     ],
     outputs: [
-      { name: 'PostedWhseShptHeader."Seal No."', type: 'Code[30]', note: 'Assigned from source' },
+      { name: 'PostedWhseShptHeader."Seal No."', type: 'Code[30] (var mutated)', note: 'Assigned in memory; Base App inserts later' },
     ],
     cfg: [
       { type: 'start', text: 'Start CopyCustomFieldsToPosted(Src, var Dst)' },
       { type: 'process', text: 'Dst."Seal No." := Src."Seal No."' },
-      { type: 'end', text: 'Done (awaiting CU 5763 Insert)' },
+      { type: 'end', text: 'Done — no Insert/Modify called' },
     ],
     alCode: [
       'local procedure CopyCustomFieldsToPosted(',
@@ -557,6 +531,23 @@ const FUNCTIONS = {
       'end;',
     ].join('\n'),
   },
+  baseAppInsert: {
+    name: 'Base App · PostedWhseShptHeader.Insert(true)',
+    purpose: 'Persist Posted Whse. Shipment Header inside posting transaction',
+    kind: 'std',
+    inputs: [
+      { name: 'PostedWhseShptHeader', type: 'Record "Posted Whse. Shipment Header"', isVar: true, note: 'Includes Seal No. assigned by subscriber' },
+    ],
+    outputs: [
+      { name: 'Table 7322 Row', type: 'DB Insert', note: 'Written inside the original CU 5763 posting transaction' },
+    ],
+    cfg: [
+      { type: 'start', text: 'Receive var PostedWhseShptHeader' },
+      { type: 'process', text: 'Base App writes row to Table 7322' },
+      { type: 'end', text: 'Posted shipment header created' },
+    ],
+    alCode: '// Base Application - Codeunit 5763\nOnBeforePostedWhseShptHeaderInsert(PostedWhseShptHeader, WhseShptHeader);\nPostedWhseShptHeader.Insert(true);',
+  },
   stdTestField: {
     name: 'Record.TestField("Seal No.")',
     purpose: 'Throw standard error if Seal No. is blank',
@@ -565,7 +556,7 @@ const FUNCTIONS = {
       { name: 'Field', type: 'Code[30] ("Seal No.")', isVar: false, note: 'Field on Warehouse Shipment Header' },
     ],
     outputs: [
-      { name: 'Void / Error', type: 'Assertion', note: 'Throws standard error if blank' },
+      { name: 'Void / Error', type: 'Assertion', note: 'Throws standard error and rolls back transaction if blank' },
     ],
     cfg: [
       { type: 'start', text: 'TestField("Seal No.")' },
@@ -574,12 +565,10 @@ const FUNCTIONS = {
         text: 'Is value blank?',
         yesBranch: [
           { type: 'error', text: 'Runtime Error & Rollback' },
-          { type: 'end', text: 'Stop' },
         ],
-        noBranch: [
-          { type: 'end', text: 'Valid' },
-        ],
+        noBranch: [],
       },
+      { type: 'end', text: 'Valid' },
     ],
     alCode: '// AL Built-in\nWhseShptHeader.TestField("Seal No.");',
   },
@@ -617,11 +606,9 @@ const FUNCTIONS = {
         text: 'Record exists in DB?',
         yesBranch: [
           { type: 'exit', text: 'Load record & return true' },
-          { type: 'end', text: 'true' },
         ],
         noBranch: [
           { type: 'exit', text: 'Return false' },
-          { type: 'end', text: 'false' },
         ],
       },
     ],

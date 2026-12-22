@@ -1,28 +1,28 @@
 # AL Task Review Studio
 
 Page: `src/pages/ALTaskReview.vue` (route `/ALTaskReview`).
-It reviews an AL change in 5 steps: 1 business flow · 2 scope mindmap · 3 sequence · 4 input/output · 5 code flow.
+Reviews an AL change in 5 steps: **1 business flow · 2 scope mindmap · 3 sequence · 4 input/output · 5 code flow**, isolated per `task.taskId` + `task.revision`.
 
 ## Where things live
 
 | Concern | File |
 | --- | --- |
-| Sample data (the default bundle) | `src/data/alReview/defaultBundle.js` |
-| Constants (bundle keys, checklist, function kinds, storage keys) | `src/utils/alReview/constants.js` |
-| Validation of each bundle section | `src/utils/alReview/validators.js` |
-| Step 1, 2, 3 & 5 Mermaid builders | `src/utils/alReview/mermaidBuilders.js` |
+| Default sample bundle (Warehouse Shipment) | `src/data/alReview/defaultBundle.js` |
+| Constants (keys, outcomes, checklist questions, kinds, storage) | `src/utils/alReview/constants.js` |
+| Strict JSON-path validators | `src/utils/alReview/validators.js` |
+| Step 1, 2, 3 & 5 Mermaid builders (incl. CFG reconnection) | `src/utils/alReview/mermaidBuilders.js` |
 | Lazy Mermaid renderer & dark-mode watcher | `src/utils/alReview/mermaidRenderer.js` |
-| Markdown guide for the JSON format | `src/utils/alReview/jsonGuide.js` |
-| State, localStorage, import / export, inspector navigation | `src/composables/useAlReviewStore.js` |
-| Shared hover preview (Step 4) | `src/composables/useFnTooltip.js` |
+| Concise Markdown guide for JSON import | `src/utils/alReview/jsonGuide.js` |
+| Session store (versioned record `al_review_session_v2`, import preview, outcome) | `src/composables/useAlReviewStore.js` |
+| Shared hover preview | `src/composables/useFnTooltip.js` |
 | Tone colors and shared `alr-*` classes | `src/styles/al-review.scss` |
 
 ## Components
 
 | Component | Role |
 | --- | --- |
-| `ReviewSection` | Card shell for every step (badge, title, actions, collapse) |
-| `TaskBanner` | Task title/metadata and the review checklist |
+| `ReviewSection` | Card shell for every step (badge, title, actions, controlled collapse) |
+| `TaskBanner` | Task title/identity, checklist with review questions, Review Outcome (`Pending`/`Approved`/`Changes requested`/`Blocked`), findings & evidence |
 | `MermaidDiagram` | Shared Mermaid SVG renderer (lazy-load, theme-aware, zoom `50%–250%`, `Ctrl/Cmd + scroll`, drag-to-pan) |
 | `BusinessFlowDiagram` | Step 1: business flowchart rendered with Mermaid (auto-collapses when `1. Business` is ticked) |
 | `ScopeMindmapDiagram` | Step 2: scope mindmap showing object names colored by status (`added`/`modified`/`deleted`), auto-collapses when `2. Scope` is ticked, click for code changes |
@@ -34,19 +34,8 @@ It reviews an AL change in 5 steps: 1 business flow · 2 scope mindmap · 3 sequ
 | `IoContract` | Step 4: inputs, outputs, and conditional red `Commit()` warning |
 | `CodeFlowNodes` | Step 5: control-flow graph (`fn.cfg`) rendered with Mermaid |
 | `AlCodeBlock` | Highlighted AL snippet with copy |
-| `ImportBundleDialog` | Import / export the JSON bundle |
+| `ImportBundleDialog` | Two-mode import (`Open task` / `Update current task`) with live section preview, export, guide & reset |
 
-## Data flow
+## Persistence
 
-- The page reads the store and passes data to the step components as props; they emit events (`open-fn`, `select-flow`, `toggle`, `navigate`...) and the page calls the store.
-- `ImportBundleDialog` uses the store directly, since everything it does is bundle I/O.
-- Anything can show the hover preview with `v-on="tooltip.listeners(fn)"` from `useFnTooltip()`.
-
-## Common changes
-
-- **New field in the bundle**: add it to `defaultBundle.js`, validate it in `validators.js` if it is required, then render it in the matching component.
-- **New function kind**: add it to `FN_KINDS` in `constants.js` (the legend, chips and cards follow automatically).
-- **New bundle section**: add the key to `BUNDLE_KEYS`, a validator to `SECTION_VALIDATORS`, a storage key, and handle it in `importBundle()` / `getCurrentBundle()`.
-- **Colors**: change the tone map at the top of `al-review.scss`; light / dark follows the app theme.
-
-localStorage keys match the original standalone HTML (`al_review_*`), so data saved there is picked up here.
+Active session (`identity`, `bundle`, `checkedSteps`, `outcome`, `findings`, `evidenceUrl`) is saved atomically in `localStorage` under `al_review_session_v2`. If that key is missing, valid legacy keys (`al_review_*`) are recovered once with a fresh checklist and `Pending` outcome.

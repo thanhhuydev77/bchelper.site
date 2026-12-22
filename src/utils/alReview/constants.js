@@ -8,13 +8,27 @@ export const BUNDLE_KEYS = [
   { key: 'step2_4_5_flows', tone: 'sky' },
 ]
 
+export const ALL_BUNDLE_KEYS = BUNDLE_KEYS.map(item => item.key)
+
+/** Review outcomes shown alongside the checklist in the task banner and header. */
+export const REVIEW_OUTCOMES = [
+  { value: 'pending', label: 'Pending', tone: 'slate', icon: 'mdi-clock-outline' },
+  { value: 'approved', label: 'Approved', tone: 'emerald', icon: 'mdi-check-circle-outline' },
+  { value: 'changes_requested', label: 'Changes requested', tone: 'amber', icon: 'mdi-alert-circle-outline' },
+  { value: 'blocked', label: 'Blocked', tone: 'rose', icon: 'mdi-cancel' },
+]
+
+export const REVIEW_OUTCOME_MAP = Object.fromEntries(
+  REVIEW_OUTCOMES.map(item => [item.value, item]),
+)
+
 /** Review checklist shown in the task banner. */
 export const CHECKLIST_ITEMS = [
-  { id: 's1', label: '1. Business' },
-  { id: 's0', label: '2. Scope' },
-  { id: 's2', label: '3. Sequence' },
-  { id: 's4', label: '4. Input/Output' },
-  { id: 's5', label: '5. Code Flow' },
+  { id: 's1', label: '1. Business', question: 'Business có đúng acceptance criteria?' },
+  { id: 's0', label: '2. Scope', question: 'Scope có đủ file/object ảnh hưởng?' },
+  { id: 's2', label: '3. Sequence', question: 'Sequence có đúng thứ tự và điểm dừng?' },
+  { id: 's4', label: '4. Input/Output', question: 'I/O có nêu dữ liệu bị thay đổi và lỗi?' },
+  { id: 's5', label: '5. Code Flow', question: 'Code Flow có khớp AL snippet?' },
 ]
 
 /** Ordered object categories shown in the Step 1 Scope Mindmap. */
@@ -124,7 +138,13 @@ export function resolveParticipantKind (participant) {
 
 export const BUSINESS_NODE_TYPES = ['start', 'process', 'decision', 'error', 'success']
 
-/** localStorage keys (kept identical to the original standalone HTML for compatibility). */
+export const CFG_NODE_TYPES = ['start', 'process', 'decision', 'error', 'exit', 'end']
+
+/** Single versioned localStorage record storing identity, bundle, checklist, and review outcome. */
+export const SNAPSHOT_STORAGE_KEY = 'al_review_session_v2'
+export const SNAPSHOT_VERSION = 2
+
+/** Legacy localStorage keys (read-only recovery fallback for older saved sessions). */
 export const STORAGE_KEYS = {
   checked: 'al_review_checked',
   task: 'al_review_task_meta',

@@ -41,14 +41,48 @@
             rounded
           />
         </div>
+        <span
+          aria-label="Review outcome"
+          class="alr-chip outcome-pill"
+          :class="`alr-tone-${outcomeMeta.tone}`"
+        >
+          <v-icon size="13">{{ outcomeMeta.icon }}</v-icon>
+          {{ outcomeMeta.label }}
+        </span>
         <v-btn color="primary" prepend-icon="mdi-upload" size="small" variant="tonal" @click="importOpen = true">
           Import JSON
         </v-btn>
       </div>
     </header>
 
+    <v-alert
+      v-if="state.storageWarning"
+      class="mb-4"
+      density="compact"
+      type="warning"
+      variant="tonal"
+    >
+      <div class="storage-alert-row">
+        <span>{{ state.storageWarning }}</span>
+        <v-btn size="x-small" variant="outlined" @click="downloadCurrent">
+          Download Current JSON
+        </v-btn>
+      </div>
+    </v-alert>
+
     <div class="review-steps">
-      <TaskBanner :checked="state.checkedSteps" :task="state.task" @toggle="toggleChecked" />
+      <TaskBanner
+        :checked="state.checkedSteps"
+        :evidence-url="state.evidenceUrl"
+        :findings="state.findings"
+        :identity="state.identity"
+        :outcome="state.outcome"
+        :task="state.task"
+        @set-evidence-url="setEvidenceUrl"
+        @set-findings="setFindings"
+        @set-outcome="setOutcome"
+        @toggle="toggleChecked"
+      />
 
       <BusinessFlowDiagram :collapsed="Boolean(state.checkedSteps.s1)" :data="state.business" />
 
@@ -99,6 +133,9 @@
   import TaskBanner from '@/components/al-review/TaskBanner.vue'
   import { useAlReviewStore } from '@/composables/useAlReviewStore'
   import { useFnTooltip } from '@/composables/useFnTooltip'
+  import { notify } from '@/composables/useToast'
+  import { DOWNLOAD_NAMES } from '@/utils/alReview/constants'
+  import { downloadTextFile } from '@/utils/download'
   import '@/styles/al-review.scss'
 
   const {
@@ -106,11 +143,16 @@
     activeFlow,
     selectedFnId,
     progress,
+    outcomeMeta,
     toggleChecked,
+    setOutcome,
+    setFindings,
+    setEvidenceUrl,
     setActiveFlow,
     openFunction,
     goBack,
     closeInspector,
+    getCurrentBundle,
   } = useAlReviewStore()
 
   const importOpen = ref(false)
@@ -126,7 +168,12 @@
     openFunction(id, { reset: true })
   }
 
-  watch(() => state.scope, () => {
+  function downloadCurrent () {
+    downloadTextFile(DOWNLOAD_NAMES.current, JSON.stringify(getCurrentBundle(), null, 2), 'application/json;charset=utf-8')
+    notify({ text: `Downloaded ${DOWNLOAD_NAMES.current}`, type: 'success' })
+  }
+
+  watch([() => state.scope, () => state.sessionNonce], () => {
     selectedScopeItem.value = null
   })
 
@@ -212,6 +259,20 @@
 
 .progress-pill__bar {
   width: 56px;
+}
+
+.outcome-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+
+.storage-alert-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .review-steps {

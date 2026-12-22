@@ -402,22 +402,26 @@ export function buildCodeFlowMermaid (nodes = [], functions = {}, isDark = false
     return id
   }
 
-  function addEdge (fromId, toId, label = '', style = 'default') {
+  function addEdge (fromId, toId, label = '') {
     const arrow = label ? `-->|"${escapeFlowLabel(label)}"|` : '-->'
     lines.push(`  ${fromId} ${arrow} ${toId}`)
-    if (style === 'no') {
-      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.roseLine},stroke-width:2px,color:${p.rose}`)
-    } else if (style === 'yes') {
-      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.emeraldLine},stroke-width:2px,color:${p.emerald}`)
-    } else {
-      linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.line},stroke-width:1.8px`)
-    }
+    linkStyles.push(`  linkStyle ${edgeIdx} stroke:${p.line},stroke-width:1.8px,color:${p.text}`)
     edgeIdx += 1
   }
 
-  function emitSequence (seq, prevEdge = null) {
-    let previous = null
-    let pendingEdge = prevEdge
+  function connectExits (exits, toId) {
+    for (const exit of exits) {
+      addEdge(exit.fromId, toId, exit.label)
+    }
+  }
+
+  /**
+   * Emits a sequence of CFG nodes and returns the continuing exit descriptors
+   * (`{ fromId, label }[]`) that should connect to the next common statement.
+   * Nodes of type `exit`, `error`, and `end` terminate their branch.
+   */
+  function emitSequence (seq, incomingExits = []) {
+    let openExits = incomingExits
 
     for (const node of seq) {
       const child = node.fnId ? functions[node.fnId] || null : null
@@ -434,7 +438,8 @@ export function buildCodeFlowMermaid (nodes = [], functions = {}, isDark = false
         const shape = label.length <= 16 ? 'double-circle' : 'stadium'
         lines.push(`  ${formatNodeShape(id, label, shape)}:::endNode`)
       } else if (node.type === 'decision') {
-        const title = child?.purpose ? `${child.purpose}?` : (node.text || 'Decision?')
+        // Prefer author-supplied question text; display linked function name on the secondary line.
+        const title = node.text || (child?.purpose ? `${child.purpose}?` : 'Decision?')
         const label = child
           ? `${title}\n${child.name}${clickable ? ' ↘' : ''}`
           : title
@@ -446,7 +451,7 @@ export function buildCodeFlowMermaid (nodes = [], functions = {}, isDark = false
           : node.type === 'exit'
             ? 'EXIT'
             : 'PROCESS'
-        const mainText = child?.purpose || node.text || kindTag
+        const mainText = node.text || child?.purpose || kindTag
         const labelLines = [kindTag, mainText]
         if (child?.name) labelLines.push(`${child.name}${clickable ? ' ↘' : ''}`)
         const shape = node.type === 'exit' ? 'stadium' : 'rect'
@@ -463,27 +468,36 @@ export function buildCodeFlowMermaid (nodes = [], functions = {}, isDark = false
         lines.push(`  ${formatNodeShape(id, labelLines.join('\n'), shape)}:::${cls}`)
       }
 
-      if (pendingEdge) {
-        addEdge(pendingEdge.fromId, id, pendingEdge.label, pendingEdge.style)
-        pendingEdge = null
-      } else if (previous) {
-        addEdge(previous, id)
+      if (openExits.length > 0) {
+        connectExits(openExits, id)
       }
 
       if (node.type === 'decision') {
         const noBranch = Array.isArray(node.noBranch) ? node.noBranch : []
         const yesBranch = Array.isArray(node.yesBranch) ? node.yesBranch : []
+        const nextExits = []
+
         if (noBranch.length > 0) {
-          emitSequence(noBranch, { fromId: id, label: 'No', style: 'no' })
+          nextExits.push(...emitSequence(noBranch, [{ fromId: id, label: 'No' }]))
+        } else {
+          nextExits.push({ fromId: id, label: 'No' })
         }
+
         if (yesBranch.length > 0) {
-          emitSequence(yesBranch, { fromId: id, label: 'Yes', style: 'yes' })
+          nextExits.push(...emitSequence(yesBranch, [{ fromId: id, label: 'Yes' }]))
+        } else {
+          nextExits.push({ fromId: id, label: 'Yes' })
         }
-        previous = null
+
+        openExits = nextExits
+      } else if (node.type === 'exit' || node.type === 'error' || node.type === 'end') {
+        openExits = []
       } else {
-        previous = id
+        openExits = [{ fromId: id, label: '' }]
       }
     }
+
+    return openExits
   }
 
   emitSequence(list)
