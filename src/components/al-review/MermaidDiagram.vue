@@ -67,6 +67,7 @@
         class="mermaid-host"
         :class="{
           'is-sequence': variant === 'sequence',
+          'is-treeview': variant === 'treeview',
           'is-mindmap': variant === 'mindmap',
           'is-fit': fit,
         }"
@@ -394,6 +395,61 @@
   width: auto;
   max-width: none;
   margin: 0 auto;
+}
+
+.mermaid-host.is-treeview :deep(svg) {
+  width: auto;
+  max-width: none;
+  margin: 0 auto;
+}
+
+.mermaid-host.is-treeview :deep(.alr-tv-root) {
+  fill: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.mermaid-host.is-treeview :deep(line.treeView-node-line) {
+  stroke: var(--border-hover);
+}
+
+.mermaid-host.is-treeview :deep(g.alr-tv-row .alr-tv-bg) {
+  fill: color-mix(in srgb, var(--tone) 8%, var(--bg-card));
+  stroke: color-mix(in srgb, var(--tone) 42%, transparent);
+  stroke-width: 1.2px;
+  transition: fill 0.14s ease, stroke 0.14s ease;
+}
+
+.mermaid-host.is-treeview :deep(g.alr-tv-row.is-clickable) {
+  cursor: pointer;
+}
+
+.mermaid-host.is-treeview :deep(g.alr-tv-row.is-clickable:hover .alr-tv-bg) {
+  fill: color-mix(in srgb, var(--tone) 16%, var(--bg-card));
+  stroke: var(--tone);
+  stroke-width: 1.6px;
+}
+
+.mermaid-host.is-treeview :deep(g.alr-tv-row.is-active .alr-tv-bg) {
+  fill: color-mix(in srgb, var(--tone) 20%, var(--bg-card));
+  stroke: var(--tone);
+  stroke-width: 2px;
+}
+
+.mermaid-host.is-treeview :deep(g.alr-tv-row.is-std) {
+  cursor: help;
+}
+
+.mermaid-host.is-treeview :deep(g.alr-tv-row.is-std .alr-tv-bg) {
+  fill: var(--bg-subtle);
+  stroke: color-mix(in srgb, var(--alr-slate) 45%, transparent);
+  stroke-width: 1.1px;
+  stroke-dasharray: 4 3;
+}
+
+.mermaid-host.is-treeview :deep(g.alr-tv-row.is-std:hover .alr-tv-bg) {
+  stroke: color-mix(in srgb, var(--alr-slate) 72%, transparent);
 }
 
 /* Sequence column colors by AL object category (Standard Codeunit / Custom Codeunit / Table / Page) */

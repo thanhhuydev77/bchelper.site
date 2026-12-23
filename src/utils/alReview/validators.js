@@ -222,6 +222,7 @@ export function validateFlows (data, path = 'step2_4_5_flows') {
 
     const count = flow.participants.length
     const inRange = idx => Number.isInteger(idx) && idx >= 0 && idx < count
+    const msgIds = new Set(flow.messages.map(m => m?.id).filter(isNonEmptyString))
     for (let mIdx = 0; mIdx < flow.messages.length; mIdx += 1) {
       const msg = flow.messages[mIdx]
       const mPath = `${flowPath}.messages[${mIdx}]`
@@ -234,6 +235,17 @@ export function validateFlows (data, path = 'step2_4_5_flows') {
       }
       if (!inRange(msg.to)) {
         return fail(`${mPath}.to`, `Must be an integer in [0, ${count - 1}], got ${JSON.stringify(msg.to)}.`)
+      }
+      if (hasKey(msg, 'parentId') && msg.parentId !== undefined && msg.parentId !== null) {
+        if (!isNonEmptyString(msg.parentId)) {
+          return fail(`${mPath}.parentId`, 'Must be a non-empty string.')
+        }
+        if (isNonEmptyString(msg.id) && msg.parentId === msg.id) {
+          return fail(`${mPath}.parentId`, 'Cannot reference itself.')
+        }
+        if (!msgIds.has(msg.parentId)) {
+          return fail(`${mPath}.parentId`, `References unknown message id "${msg.parentId}".`)
+        }
       }
     }
   }

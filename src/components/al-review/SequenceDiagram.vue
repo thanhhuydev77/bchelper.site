@@ -1,10 +1,9 @@
 <!--
-  Step 3 · Sequence diagram for the active flow, rendered with Mermaid.
-  Hover a message label to preview its note and I/O; click to open it in the inspector.
-  Participant sub-labels and message notes are shown in the hover preview.
+  Step 3 · Sequence Call Tree rendered with Mermaid v13's native `treeView` diagram.
+  Hover a row to preview its note and I/O; click a custom step to open it in the Inspector.
 -->
 <template>
-  <ReviewSection step="3" title="Sequence Diagrams by Flow" tone="sky">
+  <ReviewSection step="3" title="Sequence Tree by Flow" tone="sky">
     <template #actions>
       <div aria-label="Flows" class="alr-seg alr-tone-sky" role="tablist">
         <button
@@ -38,28 +37,34 @@
             </span>
           </div>
           <span class="flow-meta__count alr-mono">
-            {{ diagram.participantMeta.length }} objects · {{ diagram.messageMeta.length }} steps
+            {{ diagram.participantMeta.length }} objects · {{ diagram.stepCount }} steps
           </span>
         </div>
       </div>
     </template>
 
     <MermaidDiagram
+      v-if="diagram.code"
       :code="diagram.code"
-      variant="sequence"
+      variant="treeview"
       @before-clear="cleanupListeners"
       @rendered="bindInteractions"
     />
+    <div v-else class="seq-tree-empty alr-muted">
+      No main-flow steps to display for this flow.
+    </div>
   </ReviewSection>
 </template>
 
 <script setup>
-  import { computed, watch } from 'vue'
+  import { computed, onBeforeUnmount, watch } from 'vue'
   import { useFnTooltip } from '@/composables/useFnTooltip'
   import { PARTICIPANT_KINDS } from '@/utils/alReview/constants'
-  import { buildSequenceMermaid } from '@/utils/alReview/mermaidBuilders'
+  import { buildSequenceTreeViewMermaid } from '@/utils/alReview/mermaidBuilders'
   import MermaidDiagram from './MermaidDiagram.vue'
   import ReviewSection from './ReviewSection.vue'
+
+  const SVG_NS = 'http://www.w3.org/2000/svg'
 
   const props = defineProps({
     flows: { type: Array, required: true },
@@ -72,7 +77,7 @@
 
   const tooltip = useFnTooltip()
 
-  const diagram = computed(() => buildSequenceMermaid(props.activeFlow, props.functions))
+  const diagram = computed(() => buildSequenceTreeViewMermaid(props.activeFlow, props.functions))
 
   const activeParticipantKinds = computed(() => {
     const present = new Set(diagram.value.participantMeta.map(p => p.kind))
@@ -82,12 +87,12 @@
   })
 
   let disposers = []
-  let messageEls = []
+  let rowEls = []
 
   function cleanupListeners () {
     for (const dispose of disposers) dispose()
     disposers = []
-    messageEls = []
+    rowEls = []
     tooltip.hide()
   }
 
@@ -96,8 +101,8 @@
     disposers.push(() => el.removeEventListener(event, handler))
   }
 
-  function syncActiveMessage () {
-    for (const { el, meta } of messageEls) {
+  function syncActiveRow () {
+    for (const { el, meta } of rowEls) {
       el.classList.toggle('is-active', Boolean(props.selectedFnId && meta.msg.fnId === props.selectedFnId))
     }
   }
@@ -105,73 +110,106 @@
   function bindInteractions (svgEl) {
     cleanupListeners()
 
-    // Bind participant column tone classes (Mermaid 13 wraps each column in `g.participant[data-id]`).
-    const actorByAlias = new Map(diagram.value.participantMeta.map(p => [p.alias, p]))
-    svgEl.querySelectorAll('g.participant[data-id]').forEach(el => {
-      const alias = el.getAttribute('data-id')
-      const actor = alias ? actorByAlias.get(alias) : null
-      if (!actor) return
-      el.classList.add('alr-seq-col', `alr-tone-${actor.tone}`, `is-kind-${actor.kind}`)
-      if (actor.muted) el.classList.add('is-muted')
-    })
+    const vb = svgEl.viewBox?.baseVal
+    let minX = vb ? vb.x : 0
+    let minY = vb ? vb.y : 0
+    let maxRight = vb ? vb.x + vb.width : 0
+    let maxBottom = vb ? vb.y + vb.height : 0
+    let boundsChanged = false
 
-    // Bind participant hover tooltips (Mermaid 13 emits `g.actor-top[data-id]` / `g.actor-bottom[data-id]`).
-    const actorGroups = svgEl.querySelectorAll('g.actor-top[data-id], g.actor-bottom[data-id]')
-    actorGroups.forEach(el => {
-      const alias = el.getAttribute('data-id')
-      const actor = alias ? actorByAlias.get(alias) : null
-      if (!actor?.sub) return
-      el.classList.add('alr-seq-actor')
-      const listeners = tooltip.noteListeners({ title: actor.name, text: actor.sub })
-      for (const [event, handler] of Object.entries(listeners)) {
-        addListener(el, event, handler)
+    const includeBox = (x, y, w, h, padX = 12, padY = 8) => {
+      if (x - padX < minX) {
+        minX = x - padX
+        boundsChanged = true
       }
-    })
+      if (y - padY < minY) {
+        minY = y - padY
+        boundsChanged = true
+      }
+      if (x + w + padX > maxRight) {
+        maxRight = x + w + padX
+        boundsChanged = true
+      }
+      if (y + h + padY > maxBottom) {
+        maxBottom = y + h + padY
+        boundsChanged = true
+      }
+    }
 
-    // Bind message hover tooltips, tone colors, arrowheads, and click-to-inspect.
-    // Mermaid 13 wraps each message (label + line/self-loop + arrowheads) in `g.message`.
-    const msgGroups = [...svgEl.querySelectorAll('g.message')]
+    // Replace Mermaid treeView's virtual `/` root row label with the active flow's tabLabel.
+    const rootTextEl = svgEl.querySelector('g.tree-view > g:not([data-id]) text.treeView-node-label')
+    if (rootTextEl) {
+      rootTextEl.textContent = props.activeFlow?.tabLabel || 'Flow'
+      rootTextEl.classList.add('alr-tv-root')
+      try {
+        const box = rootTextEl.getBBox()
+        if (box.width > 0 && box.height > 0) {
+          includeBox(box.x, box.y, box.width, box.height, 12, 8)
+        }
+      } catch {
+        // Ignore if getBBox is unavailable in non-visual environments.
+      }
+    }
 
-    diagram.value.messageMeta.forEach((meta, idx) => {
-      const groupEl = msgGroups[idx]
+    const rowGroups = [...svgEl.querySelectorAll('g.tree-view > g[data-id]')]
+
+    diagram.value.rowMeta.forEach((meta, idx) => {
+      const groupEl = rowGroups[idx]
       if (!groupEl) return
 
-      const toneBase = `var(--alr-${meta.tone})`
-      const toneStrong = `var(--alr-${meta.tone}-strong)`
-      const strokeColor = meta.isStd
-        ? 'color-mix(in srgb, var(--alr-slate) 58%, transparent)'
-        : toneBase
-      const arrowColor = meta.isStd
-        ? 'color-mix(in srgb, var(--alr-slate) 65%, transparent)'
-        : toneBase
-      const lineWidth = meta.isStd ? '1.4px' : '1.8px'
-
-      groupEl.classList.add('alr-seq-msg')
+      groupEl.classList.add('alr-tv-row', `alr-tone-${meta.tone}`)
       if (meta.isStd) groupEl.classList.add('is-std')
-      groupEl.style.cursor = meta.clickable ? 'pointer' : (meta.fn ? 'help' : 'default')
+      if (meta.clickable) groupEl.classList.add('is-clickable')
 
-      const textEl = groupEl.querySelector('text.messageText')
-      if (textEl) {
-        textEl.style.fill = meta.isStd ? 'var(--text-muted)' : toneStrong
-        if (meta.isStd) textEl.style.fontWeight = '500'
+      const labelEl = groupEl.querySelector('text.treeView-node-label')
+      if (labelEl) {
+        labelEl.style.fill = meta.isStd ? 'var(--text-secondary)' : 'var(--tone-strong)'
+        labelEl.style.fontWeight = meta.isStd ? '500' : '600'
       }
 
-      groupEl.querySelectorAll('line.messageLine0, line.messageLine1, path.messageLine0, path.messageLine1').forEach(lineEl => {
-        lineEl.style.stroke = strokeColor
-        lineEl.style.strokeWidth = lineWidth
-      })
+      const descEl = groupEl.querySelector('text.treeView-node-description')
+      if (descEl) {
+        descEl.style.fontStyle = 'normal'
+        descEl.style.fontSize = '12.5px'
+        if (meta.toParticipant.muted) {
+          descEl.style.fill = 'var(--text-muted)'
+          descEl.style.fontWeight = '400'
+        } else {
+          descEl.style.fill = `var(--alr-${meta.toParticipant.tone}-strong)`
+          descEl.style.fontWeight = '500'
+        }
+      }
 
-      groupEl.querySelectorAll('polygon.arrowhead').forEach(headEl => {
-        headEl.style.fill = arrowColor
-        headEl.style.stroke = arrowColor
-      })
-
-      groupEl.querySelectorAll('polyline.arrowhead').forEach(headEl => {
-        headEl.style.stroke = arrowColor
-      })
+      groupEl.querySelector('.alr-tv-bg')?.remove()
+      try {
+        const box = groupEl.getBBox()
+        if (box.width > 0 && box.height > 0) {
+          const rx = box.x - 10
+          const ry = box.y - 4
+          const rw = box.width + 20
+          const rh = box.height + 8
+          const rect = document.createElementNS(SVG_NS, 'rect')
+          rect.setAttribute('class', 'alr-tv-bg')
+          rect.setAttribute('x', String(rx))
+          rect.setAttribute('y', String(ry))
+          rect.setAttribute('width', String(rw))
+          rect.setAttribute('height', String(rh))
+          rect.setAttribute('rx', '7')
+          rect.setAttribute('ry', '7')
+          groupEl.insertBefore(rect, groupEl.firstChild)
+          includeBox(rx, ry, rw, rh, 12, 8)
+        }
+      } catch {
+        // Ignore if getBBox is unavailable in non-visual environments.
+      }
 
       if (meta.fn) {
-        const listeners = tooltip.listeners(meta.fn, meta.msg.note)
+        const listeners = tooltip.listeners(meta.fn, meta.note)
+        for (const [event, handler] of Object.entries(listeners)) {
+          addListener(groupEl, event, handler)
+        }
+      } else if (meta.note) {
+        const listeners = tooltip.noteListeners({ title: meta.label, text: meta.note })
         for (const [event, handler] of Object.entries(listeners)) {
           addListener(groupEl, event, handler)
         }
@@ -184,13 +222,25 @@
         })
       }
 
-      messageEls.push({ el: groupEl, meta })
+      rowEls.push({ el: groupEl, meta })
     })
 
-    syncActiveMessage()
+    if (boundsChanged && maxRight > minX && maxBottom > minY) {
+      const nextW = Math.ceil(maxRight - minX)
+      const nextH = Math.ceil(maxBottom - minY)
+      svgEl.setAttribute('viewBox', `${Math.floor(minX)} ${Math.floor(minY)} ${nextW} ${nextH}`)
+      svgEl.setAttribute('width', String(nextW))
+      svgEl.setAttribute('height', String(nextH))
+    }
+
+    syncActiveRow()
   }
 
-  watch(() => props.selectedFnId, syncActiveMessage)
+  watch(() => props.selectedFnId, syncActiveRow)
+
+  onBeforeUnmount(() => {
+    cleanupListeners()
+  })
 </script>
 
 <style scoped>
@@ -245,5 +295,11 @@
 .flow-meta__count {
   font-size: 0.7rem;
   color: var(--text-muted);
+}
+
+.seq-tree-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 0.78rem;
 }
 </style>

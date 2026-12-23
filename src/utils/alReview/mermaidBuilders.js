@@ -15,6 +15,7 @@ import {
   SCOPE_CATEGORY_TYPES,
   SCOPE_STATUS_META,
 } from './constants'
+import { buildSequenceTree } from './sequenceTree'
 
 /** Escapes text used inside quoted Mermaid mindmap node labels (`id["..."]`). */
 function escapeMindmapLabel (raw) {
@@ -153,6 +154,88 @@ function escapeSeqLabel (raw) {
     .replace(/>/g, '#gt;')
     .replace(/\r?\n/g, ' ')
     .trim()
+}
+
+/** Escapes text used inside double-quoted Mermaid `treeView` node names. */
+function escapeTreeViewLabel (raw) {
+  let text = String(raw ?? '')
+    .replace(/\r?\n/g, ' ')
+    .replace(/"/g, "'")
+    .replace(/%%/g, '% %')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  // Avoid triggering Mermaid's backtick-wrapped markdown label syntax on plain names.
+  while (text.length >= 2 && text.startsWith('`') && text.endsWith('`')) {
+    text = text.slice(1, -1).trim()
+  }
+
+  // Strip trailing `/` so procedure/step names are not misparsed as directories.
+  return text.replace(/\/+$/, '').trim()
+}
+
+/** Escapes text used after `##` in Mermaid `treeView` node descriptions. */
+function escapeTreeViewDesc (raw) {
+  return String(raw ?? '')
+    .replace(/\r?\n/g, ' ')
+    .replace(/%%/g, '% %')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Step 3 · Sequence Call Tree rendered with Mermaid v13's native `treeView` diagram.
+ * Reuses `buildSequenceTree` so Table filtering, `parentId`, CFG inference, and
+ * participant call-stack nesting remain identical.
+ * Returns `{ code, participantMeta, rowMeta, stepCount }` where `rowMeta` aligns 1-to-1
+ * with rendered `g.tree-view > g[data-id]` rows in exact preorder.
+ */
+export function buildSequenceTreeViewMermaid (flow, functions = {}) {
+  const tree = buildSequenceTree(flow, functions)
+  if (tree.roots.length === 0) {
+    return {
+      code: '',
+      participantMeta: tree.participantMeta,
+      rowMeta: [],
+      stepCount: 0,
+    }
+  }
+
+  const lines = ['treeView']
+  const rowMeta = []
+
+  function emit (nodes) {
+    for (const node of nodes) {
+      const indent = '  '.repeat(node.depth)
+      const labelParts = [node.label]
+      if (node.hasVar) labelParts.push('[var]')
+      if (node.clickable) labelParts.push('↗')
+
+      const safeLabel = escapeTreeViewLabel(labelParts.join(' ')) || 'Step'
+      const safeKind = String(node.effectiveKind || 'new').replace(/[^A-Za-z0-9_-]/g, '') || 'new'
+      const cls = `tv_${safeKind}`
+      const descText = node.isSelf
+        ? node.toParticipant.name
+        : `${node.fromParticipant.name} → ${node.toParticipant.name}`
+      const safeDesc = escapeTreeViewDesc(descText)
+
+      lines.push(`${indent}"${safeLabel}" :::${cls}${safeDesc ? ` ## ${safeDesc}` : ''}`)
+      rowMeta.push(node)
+
+      if (node.children.length > 0) {
+        emit(node.children)
+      }
+    }
+  }
+
+  emit(tree.roots)
+
+  return {
+    code: lines.join('\n'),
+    participantMeta: tree.participantMeta,
+    rowMeta,
+    stepCount: tree.stepCount,
+  }
 }
 
 function getTonePalette (isDark) {

@@ -10,7 +10,8 @@ Reviews an AL change in 5 steps: **1 business flow · 2 scope mindmap · 3 seque
 | Default sample bundle (Warehouse Shipment) | `src/data/alReview/defaultBundle.js` |
 | Constants (keys, outcomes, checklist questions, kinds, storage) | `src/utils/alReview/constants.js` |
 | Strict JSON-path validators | `src/utils/alReview/validators.js` |
-| Step 1, 2, 3 & 5 Mermaid builders (incl. CFG reconnection) | `src/utils/alReview/mermaidBuilders.js` |
+| Step 1, 2, 3 (`treeView` & legacy sequence) & 5 Mermaid builders (incl. CFG reconnection) | `src/utils/alReview/mermaidBuilders.js` |
+| Step 3 Sequence call-tree builder | `src/utils/alReview/sequenceTree.js` |
 | Lazy Mermaid renderer & dark-mode watcher | `src/utils/alReview/mermaidRenderer.js` |
 | Concise Markdown guide for JSON import | `src/utils/alReview/jsonGuide.js` |
 | Session store (versioned record `al_review_session_v2`, import preview, outcome) | `src/composables/useAlReviewStore.js` |
@@ -27,7 +28,7 @@ Reviews an AL change in 5 steps: **1 business flow · 2 scope mindmap · 3 seque
 | `BusinessFlowDiagram` | Step 1: business flowchart rendered with Mermaid (auto-collapses when `1. Business` is ticked) |
 | `ScopeMindmapDiagram` | Step 2: scope mindmap showing object names colored by status (`added`/`modified`/`deleted`), auto-collapses when `2. Scope` is ticked, click for code changes |
 | `ScopeCodeDrawer` | Slide-over showing related AL code changes / diff when clicking a scope node |
-| `SequenceDiagram` | Step 3: main-flow sequence diagram (Page/Codeunit level, muted standard columns/steps, no `Step N:` prefix) |
+| `SequenceDiagram` | Step 3: Mermaid v13 `treeView` call tree at Page/Codeunit level (muted standard rows, zoom/pan, hover I/O, click custom step to inspect, no `Step N:` prefix) |
 | `KindLegend` | Color legend for function kinds |
 | `FnTooltip` | Floating preview (scope object details with only changed PK/Page sections, notes, Step 4 I/O without side-effects), rendered once per page |
 | `InspectorDrawer` | Full-size detail modal with compact `Call path` bar showing Code Flow (left), Input/Output (top-right), and AL Code (bottom-right) simultaneously |

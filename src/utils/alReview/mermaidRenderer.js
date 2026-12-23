@@ -123,6 +123,14 @@ function buildConfig (isDark) {
       rightAngles: false,
       showSequenceNumbers: false,
     },
+    treeView: {
+      showIcons: false,
+      rowIndent: 26,
+      paddingX: 12,
+      paddingY: 9,
+      lineThickness: 1.6,
+      useMaxWidth: false,
+    },
     themeVariables: {
       darkMode: isDark,
       background: 'transparent',
@@ -158,6 +166,12 @@ function buildConfig (isDark) {
       noteBkgColor: palette.amberSoft,
       noteTextColor: palette.text,
       noteBorderColor: '#f59e0b',
+      // TreeView diagram specific variables
+      treeViewLabelFontSize: 14,
+      treeViewLabelColor: palette.text,
+      treeViewDirLabelColor: palette.muted,
+      treeViewLineColor: palette.border,
+      treeViewDescriptionColor: palette.muted,
       // Mindmap specific branch variables (M(undefined)=0 root, M(0..4)=1..5 branches)
       git0: isDark ? '#0f172a' : '#1e293b',
       gitBranchLabel0: '#f8fafc',
